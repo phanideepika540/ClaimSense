@@ -1,0 +1,17 @@
+{
+  "document_id": "DOC-00044",
+  "claim_id": "CLM-2024-2676",
+  "document_type": "FNOL_FORM",
+  "ocr_status": "Completed",
+  "pages": [
+    {
+      "page": 1,
+      "text": "FIRST NOTICE OF LOSS. Claim CLM-2024-2676. Policy POL-TXA-89356. Vehicle: 2021 Nissan Rogue. Date of loss: 23 Feb 2024, approx. 08:20. Claimant statement: 'Three-car chain collision on I-10. I was the second car; I was pushed into the car in front.' Injuries: yes. Police: state patrol attended."
+    },
+    {
+      "page": 2,
+      "text": "Damage described: front end, airbags, radiator, transmission damage."
+    }
+  ],
+  "content_sha256": "4f53e190f6e5164c51216de74a464a56da9f2c4ab6e1758f484519137f9368a8"
+}

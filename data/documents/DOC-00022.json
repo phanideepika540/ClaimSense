@@ -1,0 +1,17 @@
+{
+  "document_id": "DOC-00022",
+  "claim_id": "CLM-2024-2165",
+  "document_type": "FNOL_FORM",
+  "ocr_status": "Completed",
+  "pages": [
+    {
+      "page": 1,
+      "text": "FIRST NOTICE OF LOSS. Claim CLM-2024-2165. Policy POL-TXA-88565. Vehicle: 2018 Chevrolet Silverado. Date of loss: 5 Feb 2024. Claimant statement: 'My truck was parked overnight in the apartment complex lot. In the morning the driver door and rear quarter panel were smashed. Nobody left a note.' Injuries: none. Police: not contacted."
+    },
+    {
+      "page": 2,
+      "text": "Damage described: driver door, rear quarter panel, mirror."
+    }
+  ],
+  "content_sha256": "9586dd4bf6c91a4d94bfc94d470246e6629593ce8bd499be4da95027583dbb52"
+}

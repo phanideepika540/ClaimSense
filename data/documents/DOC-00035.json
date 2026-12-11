@@ -1,0 +1,17 @@
+{
+  "document_id": "DOC-00035",
+  "claim_id": "CLM-2024-2457",
+  "document_type": "FNOL_FORM",
+  "ocr_status": "Completed",
+  "pages": [
+    {
+      "page": 1,
+      "text": "FIRST NOTICE OF LOSS. Claim CLM-2024-2457. Policy POL-TXA-89017. Vehicle: 2022 Mazda CX-5. Date of loss: 27 Jan 2024, approx. 07:50. Claimant statement: 'Black ice on the overpass. I lost control and the car rolled over one and a half times.' Injuries: yes. Police: state patrol attended."
+    },
+    {
+      "page": 2,
+      "text": "Damage described: roof crush, all airbags deployed, structural damage."
+    }
+  ],
+  "content_sha256": "41791cc5b616d38e462b3830fec5b387aec38ced48b4426e0ee15739e3ffbb57"
+}

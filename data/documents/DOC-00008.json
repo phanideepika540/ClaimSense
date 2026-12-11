@@ -1,0 +1,17 @@
+{
+  "document_id": "DOC-00008",
+  "claim_id": "CLM-2024-1946",
+  "document_type": "FNOL_FORM",
+  "ocr_status": "Completed",
+  "pages": [
+    {
+      "page": 1,
+      "text": "FIRST NOTICE OF LOSS. Claim CLM-2024-1946. Policy POL-TXA-88226. Vehicle: 2019 Honda Civic LX. Date of loss: 20 Feb 2024, approx. 17:35. Claimant statement: 'I was going through the intersection on a green light when a car ran the red light and hit my door at speed.' Injuries: yes, driver taken to hospital. Police: HPD attended."
+    },
+    {
+      "page": 2,
+      "text": "Damage described: full driver-side structural damage, all airbags deployed, frame bent. Vehicle towed."
+    }
+  ],
+  "content_sha256": "3196f3d42344fde3fe79570a10cba1e6beceb397be5f2590fa1fe8473352db67"
+}

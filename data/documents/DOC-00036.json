@@ -1,0 +1,29 @@
+{
+  "document_id": "DOC-00036",
+  "claim_id": "CLM-2024-2457",
+  "document_type": "MEDICAL_REPORT",
+  "ocr_status": "Completed",
+  "pages": [
+    {
+      "page": 1,
+      "text": "EMERGENCY DEPARTMENT REPORT. Patient brought in by EMS on 27 Jan 2024 after a rollover. Fractured right wrist, chest wall contusion, cervical strain."
+    },
+    {
+      "page": 2,
+      "text": "Wrist set in a cast."
+    },
+    {
+      "page": 3,
+      "text": "Observation 6 hours, discharged."
+    },
+    {
+      "page": 4,
+      "text": "Orthopaedic follow-up in 10 days."
+    },
+    {
+      "page": 5,
+      "text": "Off work 4 weeks."
+    }
+  ],
+  "content_sha256": "58de466582751f1aa6f681cad3eb361581e8e1afa223ae8648dd0d150548195a"
+}

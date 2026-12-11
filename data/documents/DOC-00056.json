@@ -1,0 +1,17 @@
+{
+  "document_id": "DOC-00056",
+  "claim_id": "CLM-2024-2895",
+  "document_type": "FNOL_FORM",
+  "ocr_status": "Completed",
+  "pages": [
+    {
+      "page": 1,
+      "text": "FIRST NOTICE OF LOSS. Claim CLM-2024-2895. Policy POL-TXA-88000. Vehicle: 2021 Toyota Camry. Date of loss: 27 Jan 2024, approx. 15:30. Claimant statement: 'During the named storm a large oak branch fell on my car parked on the street.' Injuries: none. Police: storm damage reported."
+    },
+    {
+      "page": 2,
+      "text": "Damage described: roof dents, windshield shattered, hood."
+    }
+  ],
+  "content_sha256": "ad391509362b8422d87ef0fab33e28324dc0323e1e9db69f2143937f66434529"
+}

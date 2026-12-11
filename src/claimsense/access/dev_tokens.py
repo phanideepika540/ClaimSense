@@ -1,0 +1,35 @@
+"""Dev identity tokens (HS256) - a stand-in for Cognito until M4.
+
+The co-pilot calls the client systems AS the requesting user: the user's token is forwarded on
+every call (no standing service account). In M4 the token is the user's Cognito JWT (RS256,
+verified against the user pool's JWKS) and this module is deleted.
+"""
+from __future__ import annotations
+
+import os
+import time
+
+import jwt
+
+DEV_JWT_SECRET = os.environ.get("DEV_JWT_SECRET", "claimsense-dev-only-secret-not-for-production")
+AUDIENCE = "claimsense-client-systems"
+ISSUER = "claimsense-dev-idp"
+
+
+def mint(user: str, roles: list[str] | tuple[str, ...], ttl_s: int = 3600) -> str:
+    now = int(time.time())
+    return jwt.encode({"sub": user, "roles": list(roles), "iss": ISSUER, "aud": AUDIENCE,
+                       "iat": now, "exp": now + ttl_s}, DEV_JWT_SECRET, algorithm="HS256")
+
+
+def verify(token: str) -> dict:
+    return jwt.decode(token, DEV_JWT_SECRET, algorithms=["HS256"], audience=AUDIENCE, issuer=ISSUER)
+
+
+if __name__ == "__main__":        # python -m claimsense.access.dev_tokens carol   -> paste into Swagger's Authorize
+    import sys
+    from .identity import DEV_DIRECTORY
+    who = sys.argv[1] if len(sys.argv) > 1 else "carol"
+    if who not in DEV_DIRECTORY:
+        sys.exit(f"unknown dev user {who!r}; one of: {', '.join(DEV_DIRECTORY)}")
+    print(mint(who, DEV_DIRECTORY[who]))

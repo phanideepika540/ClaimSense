@@ -1,0 +1,91 @@
+{
+  "additionalProperties": false,
+  "description": "Append-only. One per call, granted or denied.",
+  "properties": {
+    "audit_id": {
+      "title": "Audit Id",
+      "type": "string"
+    },
+    "at": {
+      "format": "date-time",
+      "title": "At",
+      "type": "string"
+    },
+    "request_id": {
+      "title": "Request Id",
+      "type": "string"
+    },
+    "user": {
+      "examples": [
+        "carol"
+      ],
+      "pattern": "^[a-z][a-z0-9_.-]{1,31}$",
+      "title": "User",
+      "type": "string"
+    },
+    "roles": {
+      "items": {
+        "enum": [
+          "adjuster",
+          "claims_manager",
+          "siu"
+        ],
+        "type": "string"
+      },
+      "title": "Roles",
+      "type": "array"
+    },
+    "action": {
+      "enum": [
+        "read_claim",
+        "read_linked_claims",
+        "read_policy",
+        "list_documents",
+        "read_document",
+        "write_recommendation",
+        "assess_claim",
+        "review_recommendation"
+      ],
+      "title": "Action",
+      "type": "string"
+    },
+    "resource": {
+      "description": "e.g. CLM-2024-1873, POL-TXA-88113, DOC-00003",
+      "title": "Resource",
+      "type": "string"
+    },
+    "decision": {
+      "enum": [
+        "granted",
+        "denied"
+      ],
+      "title": "Decision",
+      "type": "string"
+    },
+    "reason": {
+      "anyOf": [
+        {
+          "maxLength": 200,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Reason"
+    }
+  },
+  "required": [
+    "audit_id",
+    "at",
+    "request_id",
+    "user",
+    "roles",
+    "action",
+    "resource",
+    "decision"
+  ],
+  "title": "AuditRecord",
+  "type": "object"
+}

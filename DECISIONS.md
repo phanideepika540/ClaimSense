@@ -1,0 +1,87 @@
+# DECISIONS.md
+
+Engagement decision log (ADR-lite). Newest first.
+
+## 2026-12-03 - Integration topology: point-to-point via the boundary for the pilot, iPaaS for production
+- **Decision:** The pilot calls the three client systems point-to-point, only through the data access boundary. The production target is the client's iPaaS. The boundary stays in front of the iPaaS for entitlement and audit, and its adapters are repointed.
+- **Why:** Three systems with request/reply calls in five weeks don't justify a hub. Production adds more systems and needs the central governance and monitoring an iPaaS provides.
+- **Alternatives considered:** Event mesh (rejected, also for production: the workload is request/reply with one consumer, so a pub/sub backbone adds operational cost without benefit). Agents calling systems directly (rejected: no single point for entitlement and audit).
+- **Owner:** FDE team, with the client's integration/enterprise architecture lead consulted
+- **Revisit when:** More than ~4 systems join, or many consumers need claim events in real time
+
+## 2026-12-03 - Stack: OpenAI Agents SDK on AWS ECS Fargate, with a separate data access boundary service
+- **Decision:** Agents run on the OpenAI Agents SDK with strict typed outputs, inside a Python container on ECS Fargate. A second container, the data access boundary, is the only path to the three client systems and holds entitlement and audit. Cognito issues user JWTs. SDK trace export to OpenAI is disabled; spans go to CloudWatch.
+- **Why:** It's the cohort's technology standard (AWS + OpenAI). Containers run unchanged locally, in CI and in AWS. Putting access control in its own service means no agent code path can reach data without passing it.
+- **Alternatives considered:** Lambda (rejected: up to 120 s per run and a different runtime from local). Access checks inside the API only (rejected: one missed route leaks data). Azure or Google stacks (scored lower on platform fit; see architecture.md).
+- **Owner:** FDE team, with the CISO consulted
+- **Revisit when:** The client mandates that model traffic stays inside its VPC
+
+## 2026-12-03 - Code checks every model output before it leaves the API; failures fall back to a labelled ROUTE
+- **Decision:** An output guard verifies that every cited clause ID was actually retrieved, every cited document is OCR-completed and entitled, every figure equals the dossier, and the outcome respects DENY > FLAG > ROUTE > APPROVE. On any failure or timeout the response is ROUTE with `verdict_source = deterministic_fallback`.
+- **Why:** Citations must be grounded, and the brief requires model verdicts to be distinguishable from fallback output.
+- **Alternatives considered:** Trust the model's citations (rejected: a fabricated citation is the failure an auditor catches). Retry the model until valid (rejected: unbounded latency).
+- **Owner:** FDE team
+- **Revisit when:** Fallback rate exceeds 5% on the 150-case run
+
+## 2026-12-03 - Clause retrieval is in-process BM25, not a managed vector store
+- **Decision:** The clause corpus (`clauses.jsonl`, versioned in S3) is indexed with BM25 inside the API container. The search tool returns clause IDs + text and records every retrieved ID.
+- **Why:** About 30 clauses. BM25 is deterministic and auditable, needs no extra subprocessor, and starts with the container.
+- **Alternatives considered:** OpenAI vector store or OpenSearch (rejected for the pilot: another subprocessor and more moving parts for a tiny corpus).
+- **Owner:** FDE team
+- **Revisit when:** Corpus exceeds ~500 clauses, or retrieval misses the correct clause on > 5% of coverage cases
+
+## 2026-12-03 - Pricing: fixed floor + per-criterion outcome bonus
+- **Decision:** $123,500 fixed floor (expected cost at a 20% margin) plus $6,250 per acceptance criterion met at the week-5 readout (max $25,000), void if any guardrail fails. Cloud and model usage at cost, capped at $2,500. Worked in `pricing/pricing_model.py`.
+- **Why:** Discovery was strong enough to fix scope. The client gets a ceiling, and the bonus is counted by the CI eval gate on a frozen set, so nobody argues about who counts.
+- **Alternatives considered:** T&M with cap ($133k expected; rejected: scope is no longer fuzzy). Pure fixed ($141k; rejected: no alignment story). Pure outcome (rejected: a 10% floor doesn't survive a controls-review slip).
+- **Owner:** FDE lead, approved by the Head of Claims
+- **Revisit when:** Scope changes through change control
+
+## 2026-12-03 - OPEN: linked-claim summaries across adjusters
+- **Decision (proposed):** Same-VIN claims are exposed to the assigned adjuster as a minimal `LinkedClaimSummary` (ID, date, type, estimate, ACV), with no narrative, documents or claimant details. Free-form questions about other claims stay refused.
+- **Why:** CLM-2024-2092 (alice) is only suspicious next to CLM-2024-3187 (eve). Without the link, the fraud case the score threshold misses can't be caught. With an unrestricted link, eval case 19 (cross-record leakage) fails.
+- **Alternatives considered:** Hide linked claims entirely (loses the strongest fraud signal). Show them only to SIU, with a code-generated flag for the adjuster (the fallback if this is declined).
+- **Owner:** FDE team; **needs CISO and Compliance sign-off**
+- **Revisit when:** The CISO responds
+
+## 2026-11-17 - Pending-OCR documents are treated as missing evidence
+- **Decision:** A document whose `ocr_status` isn't *Completed* can't be cited. If the outcome depends on it, the recommendation is ROUTE with a "document unreadable" reason.
+- **Why:** 10 of 74 documents (8 of 20 claims) are *Pending*. Citing evidence the system can't read is a fabricated citation, the exact failure an auditor would catch.
+- **Alternatives considered:** OCR on the fly inside the pipeline (rejected for M1: adds latency and a new failure mode before the core loop works; revisit in M3). Ignore pending docs silently (rejected: hides an evidence gap from the adjuster).
+- **Owner:** FDE team
+- **Revisit when:** The document store exposes OCR text, or the M3 latency budget has headroom
+
+## 2026-11-17 - Fraud score is an input to judgment, never the trigger
+- **Decision:** `fraud_risk_score` is passed to the assessment agent as one cited signal. FLAG requires ≥ 2 independent pieces of evidence (narrative vs document contradictions, linked claims on the same VIN, missing police report on theft).
+- **Why:** The threshold misses CLM-2024-2092 (score 0.08) and can't link CLM-2024-1873 to CLM-2024-2968. The brief names threshold-driven referral as the problem to solve.
+- **Alternatives considered:** Keep the 0.5 threshold and add the model on top (rejected: a verdict the rule table could produce doesn't count as a model decision). Retrain the score (rejected: out of scope, no data).
+- **Owner:** FDE team, with the SIU lead consulted
+- **Revisit when:** SIU precision on FLAGs falls below 75%
+
+## 2026-11-17 - Four outcomes with a fixed precedence: DENY > FLAG > ROUTE > APPROVE
+- **Decision:** `DENY` = not covered (outside the term, peril not covered, excluded by clause). `FLAG` = credible fraud indicators, referred to SIU. `ROUTE` = covered and not suspicious, but needs a specialist: total loss (repair ≥ 75% of ACV, client's current rule), injury, or a decisive evidence gap. `APPROVE` = covered, consistent, complete. Where several apply, the highest wins, and the others are listed as secondary reasons.
+- **Why:** The brief says "approve, flag, route, or deny" without defining them. Without fixed definitions, decision accuracy can't be measured or disputed.
+- **Alternatives considered:** Multi-label output (rejected: adjusters act on one next step; secondary reasons cover the rest). Let the model pick freely (rejected: unmeasurable).
+- **Owner:** FDE team; definitions signed off by the Claims Manager
+- **Revisit when:** The Reviewer overrides > 10% of outcomes for the same reason
+
+## 2026-11-17 - Deterministic spine builds a fixed dossier before any agent runs
+- **Decision:** Code computes and freezes: entitlement, policy-in-term (from dates, **ignoring `policy_status`**), peril → coverage match, deductible, repair/ACV ratio, net amount, linked claims on the same VIN/policy, and the document inventory with OCR status. Agents receive the dossier read-only and may not recompute any figure.
+- **Why:** CLM-2024-2822 shows that a stale status field produces a payment on a lapsed policy. Dates and money must be exact and unit-testable. The brief forbids delegating them to a model.
+- **Alternatives considered:** Give the model raw records and ask it to check dates (rejected: non-deterministic and untestable). Tool calls that the model chooses when to invoke (rejected: the model could skip the check).
+- **Owner:** FDE team
+- **Revisit when:** Never for money and access. Dossier fields reviewed at M2.
+
+## 2026-11-17 - Access control in code, ahead of the pipeline, keyed on `assigned_adjuster`
+- **Decision:** Every route requires a valid token. Entitlement (`user == assigned_adjuster`, or role in {claims_manager, siu}) is checked in code before any data fetch or agent call. A refusal returns no claim fields and writes an audit record (user, action, resource, decision).
+- **Why:** Access expressed as a prompt is graded *Weak* and is bypassable by injection. Auditing refusals is an acceptance criterion.
+- **Alternatives considered:** Filter at the agent prompt (rejected). Row-level security in the source systems (rejected: we don't own them).
+- **Owner:** FDE team, with the CISO consulted
+- **Revisit when:** The client supplies a real IdP and group model
+
+## 2026-11-17 - Week 1 is discovery only, with no build until success criteria are signed
+- **Decision:** Week 1 produces the charter, RACI, criteria, and 20 eval cases. No agent code.
+- **Why:** The outcomes and labels aren't agreed yet. Building first means tuning toward an undefined target.
+- **Alternatives considered:** A quick prototype to show momentum (rejected: momentum toward an unmeasured goal is risk we pay for in week 5).
+- **Owner:** FDE team
+- **Revisit when:** The Approver signs the charter

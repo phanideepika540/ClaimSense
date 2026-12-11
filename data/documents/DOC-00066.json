@@ -1,0 +1,13 @@
+{
+  "document_id": "DOC-00066",
+  "claim_id": "CLM-2024-3041",
+  "document_type": "REPAIR_ESTIMATE",
+  "ocr_status": "Completed",
+  "pages": [
+    {
+      "page": 1,
+      "text": "REPAIR ESTIMATE, licensed body shop. Vehicle 2019 Honda Civic LX. Front bumper cover replace, hood latch replace, driver headlight replace. Parts and labour total: $4,800. Estimate dated 1 Mar 2024."
+    }
+  ],
+  "content_sha256": "dcc4260098cf4e3787a3d40cbc37b496538a5e14e7dde8c6ac3cd189a57659ca"
+}

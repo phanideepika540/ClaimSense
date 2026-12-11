@@ -1,0 +1,17 @@
+{
+  "document_id": "DOC-00001",
+  "claim_id": "CLM-2024-1800",
+  "document_type": "FNOL_FORM",
+  "ocr_status": "Completed",
+  "pages": [
+    {
+      "page": 1,
+      "text": "FIRST NOTICE OF LOSS. Claim CLM-2024-1800. Policy POL-TXA-88000. Vehicle: 2021 Toyota Camry. Date of loss: 14 Feb 2024, approx. 12:20. Location: grocery store parking lot. Claimant statement: 'I was reversing out of my space when another car backing out of the opposite row hit my rear bumper. The other driver apologised and admitted it was their fault.' Injuries: none reported. Police: called to the lot."
+    },
+    {
+      "page": 2,
+      "text": "Damage described: rear bumper assembly, trunk lid, rear parking sensors. Vehicle drivable. Claimant signature on file."
+    }
+  ],
+  "content_sha256": "9c8b90b0fb72ff257c30bae0c2b3c4f7e7359889476139f436abdbc50dd3ad63"
+}

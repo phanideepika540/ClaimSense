@@ -1,0 +1,21 @@
+{
+  "document_id": "DOC-00013",
+  "claim_id": "CLM-2024-2019",
+  "document_type": "POLICE_REPORT",
+  "ocr_status": "Completed",
+  "pages": [
+    {
+      "page": 1,
+      "text": "POLICE INCIDENT REPORT. Weather event log, 23 Feb 2024. Hailstorm confirmed by the NOAA station at 15:05."
+    },
+    {
+      "page": 2,
+      "text": "Multiple vehicles damaged on the claimant's street. Damage to the insured truck recorded by the officer."
+    },
+    {
+      "page": 3,
+      "text": "No criminal element. Report reference WX-24-0223-09."
+    }
+  ],
+  "content_sha256": "345b6399762ed86a5929957f6d7f28a4492181dfb2209afca6a5d373d1b9e01f"
+}

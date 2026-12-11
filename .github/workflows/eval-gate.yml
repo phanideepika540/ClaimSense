@@ -1,0 +1,41 @@
+# ClaimSense CI eval gate. The merge button is a test: unit tests + the v1 golden set must pass
+# or the PR is blocked (and, in M4, the image is never pushed to ECR).
+name: eval-gate
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: pip install -r requirements.txt
+      - name: Unit tests (deterministic spine, guard, boundary, writer, pipeline)
+        run: python -m pytest
+      - name: v1 eval gate (mock brain, no key)
+        env:
+          CLAIMSENSE_BRAIN: mock
+        run: python evals/run_eval.py --set v1 --min-accuracy 0.90
+      - name: v2 regression (mock brain, strict)
+        env:
+          CLAIMSENSE_BRAIN: mock
+        run: python evals/run_eval.py --set v2 --strict
+      - name: v1 eval over HTTP (the three mock client systems)
+        env:
+          CLAIMSENSE_BRAIN: mock
+        run: |
+          python -m mock_systems &
+          sleep 3
+          python evals/run_eval.py --set v1 --backend http
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: eval-reports
+          path: evals/reports/
+# M5: add a job (manual / nightly) that runs `--set v2 --brain openai --strict` with
+# OPENAI_API_KEY from repository secrets: that run is the acceptance readout.

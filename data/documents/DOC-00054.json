@@ -1,0 +1,17 @@
+{
+  "document_id": "DOC-00054",
+  "claim_id": "CLM-2024-2822",
+  "document_type": "FNOL_FORM",
+  "ocr_status": "Completed",
+  "pages": [
+    {
+      "page": 1,
+      "text": "FIRST NOTICE OF LOSS. Claim CLM-2024-2822. Policy POL-TXA-89582. Vehicle: 2022 Kia Sorento. Date of loss: 31 Jan 2024, approx. 08:05. Claimant statement: 'I hit a large pothole on the way to work. The front tyre blew out and the car pulled hard to the right.' Injuries: none. Police: city pothole report filed."
+    },
+    {
+      "page": 2,
+      "text": "Damage described: two tyres, rim, lower control arm, alignment."
+    }
+  ],
+  "content_sha256": "ce5cdf4e55772de93e222f02f823bc15006b0d739c505f7a65f4a0b2c574ce30"
+}

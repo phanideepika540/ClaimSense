@@ -1,0 +1,36 @@
+{
+  "additionalProperties": false,
+  "description": "Returned on every non-2xx. A 403 carries NO claim fields, by contract.",
+  "properties": {
+    "code": {
+      "enum": [
+        "unauthenticated",
+        "forbidden",
+        "not_found",
+        "conflict",
+        "rate_limited",
+        "ocr_pending",
+        "upstream_error",
+        "validation_error"
+      ],
+      "title": "Code",
+      "type": "string"
+    },
+    "message": {
+      "maxLength": 300,
+      "title": "Message",
+      "type": "string"
+    },
+    "request_id": {
+      "title": "Request Id",
+      "type": "string"
+    }
+  },
+  "required": [
+    "code",
+    "message",
+    "request_id"
+  ],
+  "title": "ErrorBody",
+  "type": "object"
+}

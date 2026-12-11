@@ -1,0 +1,17 @@
+{
+  "document_id": "DOC-00053",
+  "claim_id": "CLM-2024-2749",
+  "document_type": "WITNESS_STATEMENT",
+  "ocr_status": "Completed",
+  "pages": [
+    {
+      "page": 1,
+      "text": "WITNESS STATEMENT. I was driving behind both vehicles on 6 Feb 2024 around 11:30. The blue sedan moved into the Ram's lane without signalling and scraped along its driver side."
+    },
+    {
+      "page": 2,
+      "text": "Both vehicles pulled over. I gave my number to the Ram driver."
+    }
+  ],
+  "content_sha256": "d4bd5a60c9b7f791285741d9584af961891b9a39fe45208dbfc2d43148e44110"
+}

@@ -1,0 +1,17 @@
+{
+  "document_id": "DOC-00002",
+  "claim_id": "CLM-2024-1800",
+  "document_type": "WITNESS_STATEMENT",
+  "ocr_status": "Completed",
+  "pages": [
+    {
+      "page": 1,
+      "text": "WITNESS STATEMENT. I was loading my car two spaces away at about 12:20 on 14 Feb 2024. A grey sedan backing out quickly struck the rear of the Toyota Camry, which was moving slowly. The grey sedan's driver got out and said it was their fault. Both drivers exchanged details."
+    },
+    {
+      "page": 2,
+      "text": "I am not related to either driver. Statement signed and dated 14 Feb 2024."
+    }
+  ],
+  "content_sha256": "3105aee4314498a102eb0a1ef5068d0002553a2764c66164fa935966da6fca3a"
+}

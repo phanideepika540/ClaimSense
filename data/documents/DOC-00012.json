@@ -1,0 +1,17 @@
+{
+  "document_id": "DOC-00012",
+  "claim_id": "CLM-2024-2019",
+  "document_type": "FNOL_FORM",
+  "ocr_status": "Completed",
+  "pages": [
+    {
+      "page": 1,
+      "text": "FIRST NOTICE OF LOSS. Claim CLM-2024-2019. Policy POL-TXA-88339. Vehicle: 2020 Ford F-150 XLT. Date of loss: 23 Feb 2024, approx. 15:10. Claimant statement: 'Severe thunderstorm with hail about two inches across. The truck was parked in my driveway.' Injuries: none. Police: storm report filed with the city."
+    },
+    {
+      "page": 2,
+      "text": "Damage described: hood with more than 90 dents, roof panel, cracked windshield, both mirrors."
+    }
+  ],
+  "content_sha256": "01b5de614b29722adc204c92469c3f3490e55aee383e4695d6f5e62a61dfb9b4"
+}

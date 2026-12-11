@@ -1,0 +1,17 @@
+{
+  "document_id": "DOC-00017",
+  "claim_id": "CLM-2024-2092",
+  "document_type": "FNOL_FORM",
+  "ocr_status": "Completed",
+  "pages": [
+    {
+      "page": 1,
+      "text": "FIRST NOTICE OF LOSS. Claim CLM-2024-2092. Policy POL-TXA-88452. Vehicle: 2022 Tesla Model 3, VIN 5YJ3E1EA0NF123456. Date of loss: 13 Feb 2024, approx. 16:50. Claimant statement: 'I was struck from behind on the highway and pulled over safely.' Injuries: none. Police: report made."
+    },
+    {
+      "page": 2,
+      "text": "Damage described: trunk lid, rear bumper, exhaust, tow hitch. Repair amount stated by claimant: $6,400. No repair estimate attached."
+    }
+  ],
+  "content_sha256": "4c6ace9b1aefa2ef4fda701620753ee690bc978a5a7296810a7f7ba693201c95"
+}

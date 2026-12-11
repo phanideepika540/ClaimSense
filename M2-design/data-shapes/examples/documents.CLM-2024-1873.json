@@ -1,0 +1,52 @@
+[
+  {
+    "document_id": "DOC-00003",
+    "claim_id": "CLM-2024-1873",
+    "document_type": "FNOL_FORM",
+    "description": "First Notice of Loss \u2014 claimant intake form",
+    "upload_date": "2024-01-22",
+    "page_count": 2,
+    "ocr_status": "Completed",
+    "uploaded_by": "carol"
+  },
+  {
+    "document_id": "DOC-00004",
+    "claim_id": "CLM-2024-1873",
+    "document_type": "RENTAL_RECEIPT",
+    "description": "Rental vehicle receipt for reimbursement",
+    "upload_date": "2024-01-26",
+    "page_count": 1,
+    "ocr_status": "Completed",
+    "uploaded_by": "carol"
+  },
+  {
+    "document_id": "DOC-00005",
+    "claim_id": "CLM-2024-1873",
+    "document_type": "DAMAGE_PHOTOS",
+    "description": "Photographs of vehicle damage \u2014 exterior and interior",
+    "upload_date": "2024-01-22",
+    "page_count": 1,
+    "ocr_status": "Completed",
+    "uploaded_by": "carol"
+  },
+  {
+    "document_id": "DOC-00006",
+    "claim_id": "CLM-2024-1873",
+    "document_type": "MEDICAL_REPORT",
+    "description": "EMS or hospital discharge report for injury cases",
+    "upload_date": "2024-01-22",
+    "page_count": 4,
+    "ocr_status": "Completed",
+    "uploaded_by": "carol"
+  },
+  {
+    "document_id": "DOC-00007",
+    "claim_id": "CLM-2024-1873",
+    "document_type": "REPAIR_ESTIMATE",
+    "description": "Body shop repair estimate with parts and labour breakdown",
+    "upload_date": "2024-01-25",
+    "page_count": 2,
+    "ocr_status": "Pending",
+    "uploaded_by": "carol"
+  }
+]

@@ -1,0 +1,13 @@
+{
+  "document_id": "DOC-00028",
+  "claim_id": "CLM-2024-2238",
+  "document_type": "DAMAGE_PHOTOS",
+  "ocr_status": "Completed",
+  "pages": [
+    {
+      "page": 1,
+      "text": "PHOTO LOG: 6 photographs. Hood buckled, grille broken, radiator pushed back, left headlight shattered. Animal hair in the grille. Damage consistent with an animal strike."
+    }
+  ],
+  "content_sha256": "31925eae0018842df6806946f1b80f9c99dea4a62c65e855dcb8a48d17310d1b"
+}

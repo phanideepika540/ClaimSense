@@ -1,0 +1,13 @@
+{
+  "document_id": "DOC-00043",
+  "claim_id": "CLM-2024-2603",
+  "document_type": "REPAIR_ESTIMATE",
+  "ocr_status": "Completed",
+  "pages": [
+    {
+      "page": 1,
+      "text": "REPAIR ESTIMATE, licensed body shop. Vehicle 2020 Volkswagen Tiguan. Ignition and steering column replace, full interior refit, head unit replace. Parts and labour total: $12,400. Estimate dated 14 Jan 2024."
+    }
+  ],
+  "content_sha256": "95a759e721b6252058074b2be0cb78b94a68d1b2568caa44837c85037d09f8f7"
+}

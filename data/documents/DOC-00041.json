@@ -1,0 +1,17 @@
+{
+  "document_id": "DOC-00041",
+  "claim_id": "CLM-2024-2603",
+  "document_type": "FNOL_FORM",
+  "ocr_status": "Completed",
+  "pages": [
+    {
+      "page": 1,
+      "text": "FIRST NOTICE OF LOSS. Claim CLM-2024-2603. Policy POL-TXA-89243. Vehicle: 2020 Volkswagen Tiguan. Date of loss: 10 Jan 2024. Claimant statement: 'My car was stolen from outside my house. A friend found it 72 hours later in an industrial estate with the inside wrecked.' Injuries: none. Police: not contacted; claimant says they did not think it was worth reporting."
+    },
+    {
+      "page": 2,
+      "text": "Damage described: ignition damage, steering column, interior stripped."
+    }
+  ],
+  "content_sha256": "1978bef13c539f5154dbe97b8fbc16b27a571d3aef292e80d6cda2eb98b3a377"
+}

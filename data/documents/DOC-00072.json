@@ -1,0 +1,21 @@
+{
+  "document_id": "DOC-00072",
+  "claim_id": "CLM-2024-1800",
+  "document_type": "POLICE_REPORT",
+  "ocr_status": "Completed",
+  "pages": [
+    {
+      "page": 1,
+      "text": "MUNICIPAL POLICE REPORT. Incident: property-damage collision, private parking lot. Date 14 Feb 2024, 12:41. Unit 2 (grey sedan) reversed into Unit 1 (2021 Toyota Camry). Driver of Unit 2 stated they did not check behind before reversing. Unit 2 driver at fault. No injuries."
+    },
+    {
+      "page": 2,
+      "text": "Officer narrative consistent with both drivers and one independent witness."
+    },
+    {
+      "page": 3,
+      "text": "Report number MPD-24-021455. Copies issued to both parties."
+    }
+  ],
+  "content_sha256": "c2b5176e25c5782f5fbd2c1c5b673c671fd0d893be17d5ce113d6a85b8ecb702"
+}

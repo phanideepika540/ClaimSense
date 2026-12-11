@@ -1,0 +1,20 @@
+# Secrets and local state never go into the image.
+.env
+.runtime/
+.venv/
+**/__pycache__/
+**/*.pyc
+*.egg-info/
+.pytest_cache/
+evals/reports/
+.git/
+.github/
+
+# Docs are not needed at runtime (M2 contracts are copied explicitly in the Dockerfile).
+M1-discovery/
+M3-production-agents/
+M4-integration-access/
+M5-evaluation-handover/
+pricing/
+*.md
+!M2-design/contracts/*.md

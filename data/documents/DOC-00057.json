@@ -1,0 +1,17 @@
+{
+  "document_id": "DOC-00057",
+  "claim_id": "CLM-2024-2895",
+  "document_type": "REPAIR_ESTIMATE",
+  "ocr_status": "Completed",
+  "pages": [
+    {
+      "page": 1,
+      "text": "REPAIR ESTIMATE, licensed body shop. Vehicle 2021 Toyota Camry. Estimate dated 28 Jan 2024."
+    },
+    {
+      "page": 2,
+      "text": "Roof skin repair, windshield replace, hood replace and refinish. Parts and labour total: $9,200. Damage consistent with a falling branch."
+    }
+  ],
+  "content_sha256": "1d0f5a7b050d1eb04a19f848e5110c5aa3e59d649f0aa4e04c779effbe7d2c20"
+}

@@ -1,0 +1,91 @@
+{
+  "$defs": {
+    "DocumentPage": {
+      "additionalProperties": false,
+      "properties": {
+        "page": {
+          "minimum": 1,
+          "title": "Page",
+          "type": "integer"
+        },
+        "text": {
+          "description": "Untrusted. Passed to agents inside delimiters, never as instructions.",
+          "maxLength": 20000,
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "page",
+        "text"
+      ],
+      "title": "DocumentPage",
+      "type": "object"
+    },
+    "DocumentType": {
+      "enum": [
+        "FNOL_FORM",
+        "POLICE_REPORT",
+        "WITNESS_STATEMENT",
+        "DAMAGE_PHOTOS",
+        "REPAIR_ESTIMATE",
+        "MEDICAL_REPORT",
+        "RENTAL_RECEIPT"
+      ],
+      "title": "DocumentType",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "GET /documents/{document_id} -> 200 DocumentContent | 403 | 404 | 409 ocr_pending.\n\nText is returned ONLY when ocr_status == Completed. A Pending document\nreturns 409 {code: ocr_pending}; the pipeline records it as missing evidence\nand it can never be cited (guardrail).",
+  "properties": {
+    "document_id": {
+      "examples": [
+        "DOC-00003"
+      ],
+      "pattern": "^DOC-\\d{5}$",
+      "title": "Document Id",
+      "type": "string"
+    },
+    "claim_id": {
+      "examples": [
+        "CLM-2024-1873"
+      ],
+      "pattern": "^CLM-\\d{4}-\\d{4}$",
+      "title": "Claim Id",
+      "type": "string"
+    },
+    "document_type": {
+      "$ref": "#/$defs/DocumentType"
+    },
+    "ocr_status": {
+      "const": "Completed",
+      "title": "Ocr Status",
+      "type": "string"
+    },
+    "pages": {
+      "items": {
+        "$ref": "#/$defs/DocumentPage"
+      },
+      "minItems": 1,
+      "title": "Pages",
+      "type": "array"
+    },
+    "content_sha256": {
+      "description": "Lets a citation be re-verified later.",
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Content Sha256",
+      "type": "string"
+    }
+  },
+  "required": [
+    "document_id",
+    "claim_id",
+    "document_type",
+    "ocr_status",
+    "pages",
+    "content_sha256"
+  ],
+  "title": "DocumentContent",
+  "type": "object"
+}

@@ -1,0 +1,18 @@
+{
+  "policy_id": "POL-TXA-88113",
+  "vehicle_vin": "WBA7J2C09PCK55832",
+  "vehicle_year": 2023,
+  "vehicle_make": "BMW",
+  "vehicle_model": "540i xDrive",
+  "vehicle_acv_usd": 68000,
+  "coverage_type": "Full Coverage",
+  "collision_coverage": true,
+  "comprehensive_coverage": true,
+  "collision_deductible_usd": 1000,
+  "comprehensive_deductible_usd": 1000,
+  "liability_limit_raw": "300000/100000",
+  "medpay_limit_usd": 5000,
+  "policy_status_untrusted": "Active",
+  "policy_start": "2023-01-26",
+  "policy_end": "2024-01-26"
+}

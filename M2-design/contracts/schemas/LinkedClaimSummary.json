@@ -1,0 +1,53 @@
+{
+  "additionalProperties": false,
+  "description": "GET /claims?vehicle_vin={vin}&view=summary -> 200 list[LinkedClaimSummary].\n\nMinimal fields only: enough for code to compute days-between and the\nrepair/ACV ratio, never the other claim's narrative or claimant details.\nExposing this for a claim assigned to someone else is an open decision\n(see contracts.md, 'Linked claims and entitlement').",
+  "properties": {
+    "claim_id": {
+      "examples": [
+        "CLM-2024-1873"
+      ],
+      "pattern": "^CLM-\\d{4}-\\d{4}$",
+      "title": "Claim Id",
+      "type": "string"
+    },
+    "policy_id": {
+      "examples": [
+        "POL-TXA-88113"
+      ],
+      "pattern": "^POL-[A-Z]{3}-\\d{5}$",
+      "title": "Policy Id",
+      "type": "string"
+    },
+    "incident_date": {
+      "format": "date",
+      "title": "Incident Date",
+      "type": "string"
+    },
+    "incident_type": {
+      "title": "Incident Type",
+      "type": "string"
+    },
+    "repair_estimate_usd": {
+      "description": "Whole US dollars. Money is never a float.",
+      "minimum": 0,
+      "title": "Repair Estimate Usd",
+      "type": "integer"
+    },
+    "vehicle_acv_usd": {
+      "description": "Whole US dollars. Money is never a float.",
+      "minimum": 0,
+      "title": "Vehicle Acv Usd",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "claim_id",
+    "policy_id",
+    "incident_date",
+    "incident_type",
+    "repair_estimate_usd",
+    "vehicle_acv_usd"
+  ],
+  "title": "LinkedClaimSummary",
+  "type": "object"
+}

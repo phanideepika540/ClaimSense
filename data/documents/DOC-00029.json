@@ -1,0 +1,17 @@
+{
+  "document_id": "DOC-00029",
+  "claim_id": "CLM-2024-2311",
+  "document_type": "FNOL_FORM",
+  "ocr_status": "Completed",
+  "pages": [
+    {
+      "page": 1,
+      "text": "FIRST NOTICE OF LOSS. Claim CLM-2024-2311. Policy POL-TXA-88791. Vehicle: 2021 Hyundai Tucson. Date of loss: 7 Feb 2024, approx. 16:00. Claimant statement: 'Flash flood on my street. Water came up over the bonnet before I could get out. The engine stopped.' Injuries: none. Police: not called; area declared a flood zone event."
+    },
+    {
+      "page": 2,
+      "text": "Damage described: engine hydrolocked, full interior, electrical systems."
+    }
+  ],
+  "content_sha256": "eb6bacb841a9c8886fcdfc34e5a7d611c4951e5b8e014151df7986f130914bfa"
+}

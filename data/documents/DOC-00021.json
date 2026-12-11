@@ -1,0 +1,13 @@
+{
+  "document_id": "DOC-00021",
+  "claim_id": "CLM-2024-2092",
+  "document_type": "RENTAL_RECEIPT",
+  "ocr_status": "Completed",
+  "pages": [
+    {
+      "page": 1,
+      "text": "RENTAL RECEIPT. Rental opened 13 Feb 2024, compact car, 6 days, total $294."
+    }
+  ],
+  "content_sha256": "6d38aad8a9a50e9dca4875d01930054cd5e50b4a8b250e51f049cf872c09b12c"
+}

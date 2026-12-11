@@ -1,0 +1,17 @@
+{
+  "document_id": "DOC-00033",
+  "claim_id": "CLM-2024-2384",
+  "document_type": "FNOL_FORM",
+  "ocr_status": "Completed",
+  "pages": [
+    {
+      "page": 1,
+      "text": "FIRST NOTICE OF LOSS. Claim CLM-2024-2384. Policy POL-TXA-88904. Vehicle: 2019 Jeep Grand Cherokee. Date of loss: 16 Feb 2024, approx. 13:00 to 17:30 while parked at work. Claimant statement: 'When I came back to the parking garage the paint was keyed and both mirrors were smashed.' Injuries: none. Police: report made by phone; the garage operator has requested the surveillance footage."
+    },
+    {
+      "page": 2,
+      "text": "Damage described: hood, roof, both doors deep scratches; both mirrors broken. Amount stated: $3,600."
+    }
+  ],
+  "content_sha256": "e28edd8f07a0852d43d3c381b662776d84cd419af7499b5960ed951d00ec6538"
+}

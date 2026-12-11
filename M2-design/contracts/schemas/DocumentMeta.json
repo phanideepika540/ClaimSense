@@ -1,0 +1,85 @@
+{
+  "$defs": {
+    "DocumentType": {
+      "enum": [
+        "FNOL_FORM",
+        "POLICE_REPORT",
+        "WITNESS_STATEMENT",
+        "DAMAGE_PHOTOS",
+        "REPAIR_ESTIMATE",
+        "MEDICAL_REPORT",
+        "RENTAL_RECEIPT"
+      ],
+      "title": "DocumentType",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "GET /claims/{claim_id}/documents -> 200 list[DocumentMeta].",
+  "properties": {
+    "document_id": {
+      "examples": [
+        "DOC-00003"
+      ],
+      "pattern": "^DOC-\\d{5}$",
+      "title": "Document Id",
+      "type": "string"
+    },
+    "claim_id": {
+      "examples": [
+        "CLM-2024-1873"
+      ],
+      "pattern": "^CLM-\\d{4}-\\d{4}$",
+      "title": "Claim Id",
+      "type": "string"
+    },
+    "document_type": {
+      "$ref": "#/$defs/DocumentType"
+    },
+    "description": {
+      "maxLength": 200,
+      "title": "Description",
+      "type": "string"
+    },
+    "upload_date": {
+      "format": "date",
+      "title": "Upload Date",
+      "type": "string"
+    },
+    "page_count": {
+      "maximum": 200,
+      "minimum": 1,
+      "title": "Page Count",
+      "type": "integer"
+    },
+    "ocr_status": {
+      "enum": [
+        "Completed",
+        "Pending",
+        "Failed"
+      ],
+      "title": "Ocr Status",
+      "type": "string"
+    },
+    "uploaded_by": {
+      "examples": [
+        "carol"
+      ],
+      "pattern": "^[a-z][a-z0-9_.-]{1,31}$",
+      "title": "Uploaded By",
+      "type": "string"
+    }
+  },
+  "required": [
+    "document_id",
+    "claim_id",
+    "document_type",
+    "description",
+    "upload_date",
+    "page_count",
+    "ocr_status",
+    "uploaded_by"
+  ],
+  "title": "DocumentMeta",
+  "type": "object"
+}

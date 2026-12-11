@@ -1,0 +1,29 @@
+{
+  "document_id": "DOC-00020",
+  "claim_id": "CLM-2024-2092",
+  "document_type": "POLICE_REPORT",
+  "ocr_status": "Completed",
+  "pages": [
+    {
+      "page": 1,
+      "text": "POLICE INCIDENT REPORT. Date 13 Feb 2024, 17:05. Rear-end collision on the highway shoulder."
+    },
+    {
+      "page": 2,
+      "text": "Following vehicle left the scene before the officer arrived; partial plate recorded by the claimant."
+    },
+    {
+      "page": 3,
+      "text": "Damage to the insured vehicle noted at the rear. No injury reported to the officer at the scene."
+    },
+    {
+      "page": 4,
+      "text": "Report number HPD-24-0213-208."
+    },
+    {
+      "page": 5,
+      "text": "Copy issued to the claimant."
+    }
+  ],
+  "content_sha256": "041d1548bd3c3a1cf4578dfacfb0642b7b2118001be26e7c958ad9176f0e19f1"
+}

@@ -1,0 +1,21 @@
+{
+  "document_id": "DOC-00040",
+  "claim_id": "CLM-2024-2530",
+  "document_type": "REPAIR_ESTIMATE",
+  "ocr_status": "Completed",
+  "pages": [
+    {
+      "page": 1,
+      "text": "REPAIR ESTIMATE, licensed body shop. Vehicle 2023 Honda CR-V. Estimate dated 5 Mar 2024."
+    },
+    {
+      "page": 2,
+      "text": "Rear bumper cover replace, tailgate repair and refinish, hitch receiver replace."
+    },
+    {
+      "page": 3,
+      "text": "Parts and labour total: $2,800."
+    }
+  ],
+  "content_sha256": "0e359e205095259b8f2c6d9eddcc7efce293a6e6b73971160dac65e6900d2906"
+}

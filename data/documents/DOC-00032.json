@@ -1,0 +1,13 @@
+{
+  "document_id": "DOC-00032",
+  "claim_id": "CLM-2024-2311",
+  "document_type": "REPAIR_ESTIMATE",
+  "ocr_status": "Completed",
+  "pages": [
+    {
+      "page": 1,
+      "text": "REPAIR ESTIMATE, licensed body shop. Vehicle 2021 Hyundai Tucson. Estimate dated 7 Feb 2024. Interior strip-out, carpets and seats replace, engine replace (hydrolocked). Parts and labour total: $18,500. NOTE: this estimate excludes the electrical harness, control modules and transmission, which cannot be assessed until teardown. Final cost is likely to be higher."
+    }
+  ],
+  "content_sha256": "d12016564eab032c1ce0d7b6ac72f204644f021b8b16007ad69a2b95644c17fc"
+}

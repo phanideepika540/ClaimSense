@@ -1,0 +1,13 @@
+{
+  "document_id": "DOC-00055",
+  "claim_id": "CLM-2024-2822",
+  "document_type": "DAMAGE_PHOTOS",
+  "ocr_status": "Completed",
+  "pages": [
+    {
+      "page": 1,
+      "text": "PHOTO LOG: 5 photographs. Front right tyre sidewall split, rear right tyre bulged, front right rim bent, control arm visibly deformed. Damage consistent with a pothole impact."
+    }
+  ],
+  "content_sha256": "8be32f8ad9807d091e5643f1caa4f69e16f653a48cd7d89389bb5117065b5957"
+}

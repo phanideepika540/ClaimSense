@@ -1,0 +1,45 @@
+# The whole stack with one command:   docker compose up --build
+#   page + API       http://127.0.0.1:8000/      (docs /docs)
+#   mock systems     http://127.0.0.1:8101-8103/docs
+# Brain and OpenAI key come from .env (CLAIMSENSE_BRAIN, OPENAI_API_KEY, MODEL_*); everything else is set here.
+name: claimsense
+
+x-common: &common
+  image: claimsense:local
+  environment: &env
+    DEV_JWT_SECRET: ${DEV_JWT_SECRET:-claimsense-dev-only-secret-not-for-production}
+  volumes:
+    - ./.runtime:/app/.runtime          # audit + recommendations stay visible on your machine
+
+services:
+  mocks:
+    <<: *common
+    build: .
+    command: ["python", "-m", "mock_systems", "--host", "0.0.0.0"]
+    ports: ["8101:8101", "8102:8102", "8103:8103"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8101/health')"]
+      interval: 5s
+      retries: 10
+
+  api:
+    <<: *common
+    command: ["python", "-m", "claimsense.api", "--host", "0.0.0.0", "--port", "8000"]
+    ports: ["8000:8000"]
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      <<: *env
+      CLAIMSENSE_BACKEND: http
+      CLAIMS_API_URL: http://mocks:8101
+      POLICY_API_URL: http://mocks:8102
+      DOCUMENTS_API_URL: http://mocks:8103
+      CLAIMSENSE_RUNTIME_DIR: .runtime
+    depends_on:
+      mocks:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 5s
+      retries: 10

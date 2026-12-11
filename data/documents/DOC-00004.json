@@ -1,0 +1,13 @@
+{
+  "document_id": "DOC-00004",
+  "claim_id": "CLM-2024-1873",
+  "document_type": "RENTAL_RECEIPT",
+  "ocr_status": "Completed",
+  "pages": [
+    {
+      "page": 1,
+      "text": "RENTAL RECEIPT. Rental agreement opened 23 Jan 2024 for a full-size sedan. Daily rate $68. Agreement open at time of upload; 3 days billed to date, $204."
+    }
+  ],
+  "content_sha256": "537a79b35bacdc377d41bdb650f51da092d6e440deeb104bbb302c3acf40fdb8"
+}

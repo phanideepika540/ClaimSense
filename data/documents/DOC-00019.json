@@ -1,0 +1,17 @@
+{
+  "document_id": "DOC-00019",
+  "claim_id": "CLM-2024-2092",
+  "document_type": "MEDICAL_REPORT",
+  "ocr_status": "Completed",
+  "pages": [
+    {
+      "page": 1,
+      "text": "EMERGENCY DEPARTMENT DISCHARGE SUMMARY. Patient seen 14 Feb 2024 reporting neck pain since a rear-end collision the previous afternoon. Diagnosis: cervical strain (whiplash). Prescribed anti-inflammatories and a soft collar."
+    },
+    {
+      "page": 2,
+      "text": "Follow-up physiotherapy referral, 6 sessions. Off work 1 week."
+    }
+  ],
+  "content_sha256": "3ef64afcc3ae47be58740428d65a0aef9a26317240f1fbbdf6aee8ee28b637a1"
+}

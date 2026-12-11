@@ -1,0 +1,13 @@
+{
+  "document_id": "DOC-00031",
+  "claim_id": "CLM-2024-2311",
+  "document_type": "RENTAL_RECEIPT",
+  "ocr_status": "Completed",
+  "pages": [
+    {
+      "page": 1,
+      "text": "RENTAL RECEIPT. Rental from 9 Feb 2024, compact SUV, 7 days, total $385."
+    }
+  ],
+  "content_sha256": "8818a6ca7da4d066896c99d8e1153b49e19846ea766a8042f957fb665edbf1b0"
+}

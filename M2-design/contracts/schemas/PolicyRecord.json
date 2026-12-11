@@ -1,0 +1,137 @@
+{
+  "additionalProperties": false,
+  "description": "GET /policies/{policy_id} -> 200 PolicyRecord | 401 | 403 | 404.\n\nholder_first / holder_last are dropped in the adapter (data minimisation).\npolicy_status is carried for audit display only: it is NOT TRUSTED and code\ncomputes in-term from policy_start / policy_end (it is stale on POL-TXA-89582).",
+  "properties": {
+    "policy_id": {
+      "examples": [
+        "POL-TXA-88113"
+      ],
+      "pattern": "^POL-[A-Z]{3}-\\d{5}$",
+      "title": "Policy Id",
+      "type": "string"
+    },
+    "vehicle_vin": {
+      "examples": [
+        "WBA7J2C09PCK55832"
+      ],
+      "pattern": "^[A-HJ-NPR-Z0-9]{17}$",
+      "title": "Vehicle Vin",
+      "type": "string"
+    },
+    "vehicle_year": {
+      "maximum": 2030,
+      "minimum": 1980,
+      "title": "Vehicle Year",
+      "type": "integer"
+    },
+    "vehicle_make": {
+      "title": "Vehicle Make",
+      "type": "string"
+    },
+    "vehicle_model": {
+      "title": "Vehicle Model",
+      "type": "string"
+    },
+    "vehicle_acv_usd": {
+      "description": "Whole US dollars. Money is never a float.",
+      "minimum": 0,
+      "title": "Vehicle Acv Usd",
+      "type": "integer"
+    },
+    "coverage_type": {
+      "enum": [
+        "Full Coverage",
+        "Liability Only"
+      ],
+      "title": "Coverage Type",
+      "type": "string"
+    },
+    "collision_coverage": {
+      "title": "Collision Coverage",
+      "type": "boolean"
+    },
+    "comprehensive_coverage": {
+      "title": "Comprehensive Coverage",
+      "type": "boolean"
+    },
+    "collision_deductible_usd": {
+      "anyOf": [
+        {
+          "description": "Whole US dollars. Money is never a float.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "None when the coverage is absent (source 'N/A').",
+      "title": "Collision Deductible Usd"
+    },
+    "comprehensive_deductible_usd": {
+      "anyOf": [
+        {
+          "description": "Whole US dollars. Money is never a float.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Comprehensive Deductible Usd"
+    },
+    "liability_limit_raw": {
+      "description": "Kept raw: split meaning unconfirmed.",
+      "pattern": "^\\d+/\\d+$",
+      "title": "Liability Limit Raw",
+      "type": "string"
+    },
+    "medpay_limit_usd": {
+      "description": "Whole US dollars. Money is never a float.",
+      "minimum": 0,
+      "title": "Medpay Limit Usd",
+      "type": "integer"
+    },
+    "policy_status_untrusted": {
+      "enum": [
+        "Active",
+        "Expired",
+        "Cancelled",
+        "Lapsed"
+      ],
+      "title": "Policy Status Untrusted",
+      "type": "string"
+    },
+    "policy_start": {
+      "format": "date",
+      "title": "Policy Start",
+      "type": "string"
+    },
+    "policy_end": {
+      "format": "date",
+      "title": "Policy End",
+      "type": "string"
+    }
+  },
+  "required": [
+    "policy_id",
+    "vehicle_vin",
+    "vehicle_year",
+    "vehicle_make",
+    "vehicle_model",
+    "vehicle_acv_usd",
+    "coverage_type",
+    "collision_coverage",
+    "comprehensive_coverage",
+    "collision_deductible_usd",
+    "comprehensive_deductible_usd",
+    "liability_limit_raw",
+    "medpay_limit_usd",
+    "policy_status_untrusted",
+    "policy_start",
+    "policy_end"
+  ],
+  "title": "PolicyRecord",
+  "type": "object"
+}

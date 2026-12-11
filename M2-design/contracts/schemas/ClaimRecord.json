@@ -1,0 +1,157 @@
+{
+  "$defs": {
+    "ClaimStatus": {
+      "enum": [
+        "Approved",
+        "Under Investigation",
+        "Pending Review",
+        "Escalated"
+      ],
+      "title": "ClaimStatus",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "GET /claims/{claim_id} -> 200 ClaimRecord | 401 | 403 | 404 (ErrorBody).",
+  "properties": {
+    "claim_id": {
+      "examples": [
+        "CLM-2024-1873"
+      ],
+      "pattern": "^CLM-\\d{4}-\\d{4}$",
+      "title": "Claim Id",
+      "type": "string"
+    },
+    "policy_id": {
+      "examples": [
+        "POL-TXA-88113"
+      ],
+      "pattern": "^POL-[A-Z]{3}-\\d{5}$",
+      "title": "Policy Id",
+      "type": "string"
+    },
+    "vehicle_vin": {
+      "examples": [
+        "WBA7J2C09PCK55832"
+      ],
+      "pattern": "^[A-HJ-NPR-Z0-9]{17}$",
+      "title": "Vehicle Vin",
+      "type": "string"
+    },
+    "vehicle_year": {
+      "maximum": 2030,
+      "minimum": 1980,
+      "title": "Vehicle Year",
+      "type": "integer"
+    },
+    "vehicle_make": {
+      "maxLength": 40,
+      "minLength": 1,
+      "title": "Vehicle Make",
+      "type": "string"
+    },
+    "vehicle_model": {
+      "maxLength": 40,
+      "minLength": 1,
+      "title": "Vehicle Model",
+      "type": "string"
+    },
+    "vehicle_acv_usd": {
+      "description": "Whole US dollars. Money is never a float.",
+      "minimum": 0,
+      "title": "Vehicle Acv Usd",
+      "type": "integer"
+    },
+    "incident_date": {
+      "format": "date",
+      "title": "Incident Date",
+      "type": "string"
+    },
+    "incident_type": {
+      "maxLength": 60,
+      "minLength": 1,
+      "title": "Incident Type",
+      "type": "string"
+    },
+    "incident_description": {
+      "description": "Untrusted free text.",
+      "maxLength": 2000,
+      "title": "Incident Description",
+      "type": "string"
+    },
+    "damage_description": {
+      "description": "Untrusted free text.",
+      "maxLength": 2000,
+      "title": "Damage Description",
+      "type": "string"
+    },
+    "repair_estimate_usd": {
+      "description": "As stated on the claim; may lack a supporting estimate document.",
+      "minimum": 0,
+      "title": "Repair Estimate Usd",
+      "type": "integer"
+    },
+    "injuries_reported": {
+      "title": "Injuries Reported",
+      "type": "boolean"
+    },
+    "police_report_filed": {
+      "description": "As stated; a POLICE_REPORT document may still be missing.",
+      "title": "Police Report Filed",
+      "type": "boolean"
+    },
+    "assigned_adjuster": {
+      "description": "Drives entitlement. Read by code only.",
+      "examples": [
+        "carol"
+      ],
+      "pattern": "^[a-z][a-z0-9_.-]{1,31}$",
+      "title": "Assigned Adjuster",
+      "type": "string"
+    },
+    "prior_claims_12mo": {
+      "minimum": 0,
+      "title": "Prior Claims 12Mo",
+      "type": "integer"
+    },
+    "fraud_risk_score": {
+      "description": "One cited signal, never a trigger.",
+      "maximum": 1.0,
+      "minimum": 0.0,
+      "title": "Fraud Risk Score",
+      "type": "number"
+    },
+    "claim_status": {
+      "$ref": "#/$defs/ClaimStatus",
+      "description": "Read-only to the co-pilot; never written."
+    },
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    }
+  },
+  "required": [
+    "claim_id",
+    "policy_id",
+    "vehicle_vin",
+    "vehicle_year",
+    "vehicle_make",
+    "vehicle_model",
+    "vehicle_acv_usd",
+    "incident_date",
+    "incident_type",
+    "incident_description",
+    "damage_description",
+    "repair_estimate_usd",
+    "injuries_reported",
+    "police_report_filed",
+    "assigned_adjuster",
+    "prior_claims_12mo",
+    "fraud_risk_score",
+    "claim_status",
+    "created_at"
+  ],
+  "title": "ClaimRecord",
+  "type": "object"
+}

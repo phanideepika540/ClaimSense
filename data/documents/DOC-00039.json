@@ -1,0 +1,17 @@
+{
+  "document_id": "DOC-00039",
+  "claim_id": "CLM-2024-2530",
+  "document_type": "FNOL_FORM",
+  "ocr_status": "Completed",
+  "pages": [
+    {
+      "page": 1,
+      "text": "FIRST NOTICE OF LOSS. Claim CLM-2024-2530. Policy POL-TXA-89130. Vehicle: 2023 Honda CR-V. Date of loss: 1 Mar 2024, approx. 18:15. Claimant statement: 'Backing out of my employer's parking garage I hit a concrete pillar.' Injuries: none. Police: not needed, private property."
+    },
+    {
+      "page": 2,
+      "text": "Damage described: rear bumper, tailgate, tow hitch receiver."
+    }
+  ],
+  "content_sha256": "7b9d96f8393b5fbf1c81d3592bc770fbbc1e4203f62d266e7cb5a92b2278c4a8"
+}

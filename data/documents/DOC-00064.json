@@ -1,0 +1,17 @@
+{
+  "document_id": "DOC-00064",
+  "claim_id": "CLM-2024-3041",
+  "document_type": "FNOL_FORM",
+  "ocr_status": "Completed",
+  "pages": [
+    {
+      "page": 1,
+      "text": "FIRST NOTICE OF LOSS. Claim CLM-2024-3041. Policy POL-TXA-88226. Vehicle: 2019 Honda Civic LX. Date of loss: 27 Feb 2024, approx. 10:10. Claimant statement: 'Fender-bender at a red light. I rolled into the car in front at low speed. We both stayed and swapped details.' Injuries: none. Police: report made."
+    },
+    {
+      "page": 2,
+      "text": "Damage described: front bumper cover, hood latch, driver headlight."
+    }
+  ],
+  "content_sha256": "4d06efe9ee93b970d6ebf1c53dcc19aa5f14b2cd65f7150bf304562229764962"
+}

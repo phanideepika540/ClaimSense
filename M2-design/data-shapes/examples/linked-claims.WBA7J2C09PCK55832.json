@@ -1,0 +1,10 @@
+[
+  {
+    "claim_id": "CLM-2024-2968",
+    "policy_id": "POL-TXA-88113",
+    "incident_date": "2024-01-19",
+    "incident_type": "Carjacking",
+    "repair_estimate_usd": 14200,
+    "vehicle_acv_usd": 68000
+  }
+]

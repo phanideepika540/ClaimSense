@@ -1,0 +1,13 @@
+{
+  "document_id": "DOC-00060",
+  "claim_id": "CLM-2024-2895",
+  "document_type": "DAMAGE_PHOTOS",
+  "ocr_status": "Completed",
+  "pages": [
+    {
+      "page": 1,
+      "text": "PHOTO LOG: 1 sheet, 6 photographs on the street on 28 Jan 2024. Oak branch resting across the roof and hood, windshield shattered, roof dented. Storm debris visible along the street."
+    }
+  ],
+  "content_sha256": "52c02a377b4d65ae2fa4f35f129b0739130876571c3a8aaac5138de51481617e"
+}

@@ -1,0 +1,42 @@
+{
+  "additionalProperties": false,
+  "description": "200 (replay) or 201 (created) response to RecommendationWrite.",
+  "properties": {
+    "recommendation_id": {
+      "pattern": "^REC-[0-9A-Z]{10,26}$",
+      "title": "Recommendation Id",
+      "type": "string"
+    },
+    "claim_id": {
+      "examples": [
+        "CLM-2024-1873"
+      ],
+      "pattern": "^CLM-\\d{4}-\\d{4}$",
+      "title": "Claim Id",
+      "type": "string"
+    },
+    "idempotency_key": {
+      "title": "Idempotency Key",
+      "type": "string"
+    },
+    "created": {
+      "description": "False when this was an idempotent replay.",
+      "title": "Created",
+      "type": "boolean"
+    },
+    "stored_at": {
+      "format": "date-time",
+      "title": "Stored At",
+      "type": "string"
+    }
+  },
+  "required": [
+    "recommendation_id",
+    "claim_id",
+    "idempotency_key",
+    "created",
+    "stored_at"
+  ],
+  "title": "RecommendationAck",
+  "type": "object"
+}

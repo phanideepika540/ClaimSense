@@ -1,0 +1,13 @@
+{
+  "document_id": "DOC-00074",
+  "claim_id": "CLM-2024-1800",
+  "document_type": "DAMAGE_PHOTOS",
+  "ocr_status": "Completed",
+  "pages": [
+    {
+      "page": 1,
+      "text": "PHOTO LOG: 8 photographs taken by the claimant at the scene on 14 Feb 2024. Rear bumper pushed in at centre, trunk lid creased at the lower edge, sensor housings cracked. Second vehicle visible in two photographs with matching rear damage. Damage consistent with the reported parking-lot collision."
+    }
+  ],
+  "content_sha256": "7a7ca248635745b65fc70c45cb142299cf2f05338f7455cf33eb46ebc6621b84"
+}

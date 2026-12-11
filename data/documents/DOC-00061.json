@@ -1,0 +1,17 @@
+{
+  "document_id": "DOC-00061",
+  "claim_id": "CLM-2024-2968",
+  "document_type": "FNOL_FORM",
+  "ocr_status": "Completed",
+  "pages": [
+    {
+      "page": 1,
+      "text": "FIRST NOTICE OF LOSS. Claim CLM-2024-2968. Policy POL-TXA-88113. Vehicle: 2023 BMW 540i xDrive, VIN WBA7J2C09PCK55832. Date of loss: 19 Jan 2024, approx. 20:45. Claimant statement: 'A man with a gun took my car outside a convenience store. The police found it three days later.' Injuries: yes, bruised wrist. Police: reported the same evening."
+    },
+    {
+      "page": 2,
+      "text": "Recovery note: vehicle recovered 22 Jan 2024. The factory GPS tracker unit had been removed before the theft was reported, so the vehicle could not be located. Damage described: ignition, door locks, interior damage."
+    }
+  ],
+  "content_sha256": "fca78bf77865376063929a20d15981f5ac6fafc1e7678d19d7452684c0a69712"
+}

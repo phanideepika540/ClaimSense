@@ -1,0 +1,25 @@
+{
+  "document_id": "DOC-00073",
+  "claim_id": "CLM-2024-1800",
+  "document_type": "REPAIR_ESTIMATE",
+  "ocr_status": "Completed",
+  "pages": [
+    {
+      "page": 1,
+      "text": "REPAIR ESTIMATE, licensed body shop. Vehicle 2021 Toyota Camry. Estimate dated 16 Feb 2024."
+    },
+    {
+      "page": 2,
+      "text": "Rear bumper cover replace, energy absorber replace, trunk lid repair and refinish, two rear parking sensors replace."
+    },
+    {
+      "page": 3,
+      "text": "Parts $1,640. Labour and paint $1,560."
+    },
+    {
+      "page": 4,
+      "text": "Parts and labour total: $3,200. Damage pattern consistent with a low-speed rear impact."
+    }
+  ],
+  "content_sha256": "b940dd5bd19942846eeb8cd2c2f2e58f13ac58db30b22c8e97da7aa25591da0a"
+}

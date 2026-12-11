@@ -1,0 +1,29 @@
+{
+  "document_id": "DOC-00045",
+  "claim_id": "CLM-2024-2676",
+  "document_type": "MEDICAL_REPORT",
+  "ocr_status": "Completed",
+  "pages": [
+    {
+      "page": 1,
+      "text": "EMERGENCY DEPARTMENT REPORT. Two patients from the insured vehicle seen 23 Feb 2024 after a multi-vehicle collision. Driver: sternal bruising from the seatbelt. Passenger: whiplash."
+    },
+    {
+      "page": 2,
+      "text": "Both discharged same day."
+    },
+    {
+      "page": 3,
+      "text": "Passenger referred to physiotherapy."
+    },
+    {
+      "page": 4,
+      "text": "Follow-up with primary care."
+    },
+    {
+      "page": 5,
+      "text": "Billing summary attached."
+    }
+  ],
+  "content_sha256": "fa67e1f45799546f0eae6128ea6b545e32259fb249701faf4122247dd8a3a4e2"
+}

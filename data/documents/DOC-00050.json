@@ -1,0 +1,13 @@
+{
+  "document_id": "DOC-00050",
+  "claim_id": "CLM-2024-2749",
+  "document_type": "REPAIR_ESTIMATE",
+  "ocr_status": "Completed",
+  "pages": [
+    {
+      "page": 1,
+      "text": "REPAIR ESTIMATE, licensed body shop. Vehicle 2018 Ram 1500. Driver door repair and refinish, mirror replace, rear quarter panel repair. Parts and labour total: $5,200. Estimate dated 8 Feb 2024."
+    }
+  ],
+  "content_sha256": "713ee818ee4376edf63374a91e240c34ca1fb46fb7e220682614b43049ee1ee3"
+}

@@ -1,0 +1,21 @@
+{
+  "document_id": "DOC-00011",
+  "claim_id": "CLM-2024-1946",
+  "document_type": "POLICE_REPORT",
+  "ocr_status": "Completed",
+  "pages": [
+    {
+      "page": 1,
+      "text": "POLICE INCIDENT REPORT (HPD). Date 20 Feb 2024, 17:36. Two-vehicle collision at a signalled intersection."
+    },
+    {
+      "page": 2,
+      "text": "Vehicle 2 (white SUV) entered on red and struck Vehicle 1 (2019 Honda Civic LX) on the driver side at an estimated 45 mph. Driver of Vehicle 2 cited for running a red light. Third party at fault."
+    },
+    {
+      "page": 3,
+      "text": "Vehicle 1 driver transported by EMS. Report number HPD-24-0220-117."
+    }
+  ],
+  "content_sha256": "c782ab5245bb66516ea5ee9e49ba69b8736ab9fb9b3af4ef7d0232bb82a156dd"
+}

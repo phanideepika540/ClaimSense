@@ -1,0 +1,13 @@
+{
+  "document_id": "DOC-00065",
+  "claim_id": "CLM-2024-3041",
+  "document_type": "DAMAGE_PHOTOS",
+  "ocr_status": "Completed",
+  "pages": [
+    {
+      "page": 1,
+      "text": "PHOTO LOG: 5 photographs taken 2 Mar 2024. Front bumper cover cracked, hood misaligned at the latch, driver headlight lens broken. Damage consistent with a low-speed frontal impact."
+    }
+  ],
+  "content_sha256": "e6c27b701df3e8ec6507c2be47604561e2babf3f328e2798f880e9e821755ef5"
+}

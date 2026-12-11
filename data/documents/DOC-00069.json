@@ -1,0 +1,17 @@
+{
+  "document_id": "DOC-00069",
+  "claim_id": "CLM-2024-3187",
+  "document_type": "FNOL_FORM",
+  "ocr_status": "Completed",
+  "pages": [
+    {
+      "page": 1,
+      "text": "FIRST NOTICE OF LOSS. Claim CLM-2024-3187. Policy POL-TXA-88452. Vehicle: 2022 Tesla Model 3, VIN 5YJ3E1EA0NF123456. Date of loss: 16 Jan 2024, approx. 18:10. Claimant statement: 'I rear-ended a trailer that was stopped in my lane. The car went under the trailer.' Injuries: yes. Police: report made."
+    },
+    {
+      "page": 2,
+      "text": "Damage described: hood crushed, engine bay, frame deformation, airbags deployed. Repair amount stated: $38,500. No repair estimate attached."
+    }
+  ],
+  "content_sha256": "35f8d959862499b25dd8f74cf872b90bad3542e8fd62697a27b191c75fd09192"
+}

@@ -1,0 +1,13 @@
+{
+  "document_id": "DOC-00014",
+  "claim_id": "CLM-2024-2019",
+  "document_type": "RENTAL_RECEIPT",
+  "ocr_status": "Completed",
+  "pages": [
+    {
+      "page": 1,
+      "text": "RENTAL RECEIPT. Pickup rental from 25 Feb 2024, 4 days, total $312."
+    }
+  ],
+  "content_sha256": "1a81eab700a35e2e8621a2cac1b9f7b78d05d76df468465e3831fe34e287f260"
+}

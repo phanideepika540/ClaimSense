@@ -1,0 +1,17 @@
+{
+  "document_id": "DOC-00049",
+  "claim_id": "CLM-2024-2749",
+  "document_type": "FNOL_FORM",
+  "ocr_status": "Completed",
+  "pages": [
+    {
+      "page": 1,
+      "text": "FIRST NOTICE OF LOSS. Claim CLM-2024-2749. Policy POL-TXA-89469. Vehicle: 2018 Ram 1500. Date of loss: 6 Feb 2024, approx. 11:30. Claimant statement: 'A car in the next lane merged into me without signalling at about 45 mph and scraped down my driver side.' Injuries: none. Police: report made."
+    },
+    {
+      "page": 2,
+      "text": "Damage described: driver door, mirror, rear quarter panel."
+    }
+  ],
+  "content_sha256": "2e84e2caefc72d88ce2172f6dc31239ca2bdef09026987b7a70bde78174d8089"
+}

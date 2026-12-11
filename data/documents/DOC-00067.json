@@ -1,0 +1,17 @@
+{
+  "document_id": "DOC-00067",
+  "claim_id": "CLM-2024-3114",
+  "document_type": "FNOL_FORM",
+  "ocr_status": "Completed",
+  "pages": [
+    {
+      "page": 1,
+      "text": "FIRST NOTICE OF LOSS. Claim CLM-2024-3114. Policy POL-TXA-88339. Vehicle: 2020 Ford F-150 XLT. Date of loss: 31 Jan 2024, approx. 19:20. Claimant statement: 'A neighbour's car caught fire in our shared garage and the fire spread to my truck.' Injuries: none. Police and fire department attended."
+    },
+    {
+      "page": 2,
+      "text": "Damage described: extensive fire and smoke damage to the hood, engine and windshield."
+    }
+  ],
+  "content_sha256": "a17dbdfccfeabe6367c7069c513d17338363c0ee33b6e9a32bcd9f4e63f82bad"
+}

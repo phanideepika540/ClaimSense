@@ -1,0 +1,13 @@
+{
+  "document_id": "DOC-00042",
+  "claim_id": "CLM-2024-2603",
+  "document_type": "DAMAGE_PHOTOS",
+  "ocr_status": "Completed",
+  "pages": [
+    {
+      "page": 1,
+      "text": "PHOTO LOG: 7 photographs at the recovery location. Ignition cylinder bypassed and steering column cover removed; no forced entry on any door, window or lock. Seats, head unit and trim panels removed. Exterior undamaged."
+    }
+  ],
+  "content_sha256": "1db98467a9924553cc368e6e96d635793798be3bd49cb114efef3103b86fb355"
+}

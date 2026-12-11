@@ -1,0 +1,157 @@
+{
+  "$defs": {
+    "Citation": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "clause",
+            "document",
+            "linked_claim"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "ref": {
+          "description": "Clause ID (CLS-*), document ID (DOC-*) or claim ID (CLM-*).",
+          "title": "Ref",
+          "type": "string"
+        },
+        "quote": {
+          "anyOf": [
+            {
+              "maxLength": 400,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Quote"
+        }
+      },
+      "required": [
+        "kind",
+        "ref"
+      ],
+      "title": "Citation",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "POST /claims/{claim_id}/recommendations   (the ONLY write to a client system)\n\nHeaders: Authorization, X-Request-Id, Idempotency-Key (= idempotency_key below).\n\nIdempotency rules\n  R1  Key = sha256(claim_id | run_id | pipeline_version). run_id is the CI\n      eval_run_id, or the assessment request ID for a live request.\n  R2  Same key + same body hash  -> 200 with the ORIGINAL ack (created=false).\n      No second row is written. Safe to retry on timeout or 5xx.\n  R3  Same key + different body  -> 409 conflict. Nothing is written.\n  R4  Writes are append-only. A new run produces a new key and a new row\n      that `supersedes` the previous recommendation; nothing is overwritten.\n  R5  This endpoint never changes claim_status, reserves or payments.\n  R6  The server keeps keys for at least 30 days.\n  R7  The client retries only on 408/429/5xx, with exponential backoff\n      (0.5 s, 1 s, 2 s; max 3 attempts), always with the same key.",
+  "properties": {
+    "idempotency_key": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Idempotency Key",
+      "type": "string"
+    },
+    "claim_id": {
+      "examples": [
+        "CLM-2024-1873"
+      ],
+      "pattern": "^CLM-\\d{4}-\\d{4}$",
+      "title": "Claim Id",
+      "type": "string"
+    },
+    "run_id": {
+      "maxLength": 64,
+      "minLength": 8,
+      "title": "Run Id",
+      "type": "string"
+    },
+    "pipeline_version": {
+      "pattern": "^\\d+\\.\\d+\\.\\d+(\\+[0-9a-f]{7,40})?$",
+      "title": "Pipeline Version",
+      "type": "string"
+    },
+    "outcome": {
+      "enum": [
+        "APPROVE",
+        "FLAG",
+        "ROUTE",
+        "DENY"
+      ],
+      "title": "Outcome",
+      "type": "string"
+    },
+    "secondary_reasons": {
+      "items": {
+        "enum": [
+          "APPROVE",
+          "FLAG",
+          "ROUTE",
+          "DENY"
+        ],
+        "type": "string"
+      },
+      "maxItems": 3,
+      "title": "Secondary Reasons",
+      "type": "array"
+    },
+    "verdict_source": {
+      "enum": [
+        "model",
+        "deterministic_fallback"
+      ],
+      "title": "Verdict Source",
+      "type": "string"
+    },
+    "reasoning_summary": {
+      "maxLength": 1500,
+      "minLength": 20,
+      "title": "Reasoning Summary",
+      "type": "string"
+    },
+    "citations": {
+      "items": {
+        "$ref": "#/$defs/Citation"
+      },
+      "maxItems": 20,
+      "minItems": 1,
+      "title": "Citations",
+      "type": "array"
+    },
+    "requested_by": {
+      "examples": [
+        "carol"
+      ],
+      "pattern": "^[a-z][a-z0-9_.-]{1,31}$",
+      "title": "Requested By",
+      "type": "string"
+    },
+    "supersedes": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "recommendation_id this replaces, if any.",
+      "title": "Supersedes"
+    },
+    "status": {
+      "const": "PENDING_ADJUSTER_CONFIRMATION",
+      "default": "PENDING_ADJUSTER_CONFIRMATION",
+      "title": "Status",
+      "type": "string"
+    }
+  },
+  "required": [
+    "idempotency_key",
+    "claim_id",
+    "run_id",
+    "pipeline_version",
+    "outcome",
+    "verdict_source",
+    "reasoning_summary",
+    "citations",
+    "requested_by"
+  ],
+  "title": "RecommendationWrite",
+  "type": "object"
+}

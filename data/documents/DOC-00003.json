@@ -1,0 +1,17 @@
+{
+  "document_id": "DOC-00003",
+  "claim_id": "CLM-2024-1873",
+  "document_type": "FNOL_FORM",
+  "ocr_status": "Completed",
+  "pages": [
+    {
+      "page": 1,
+      "text": "FIRST NOTICE OF LOSS. Claim CLM-2024-1873. Policy POL-TXA-88113. Vehicle: 2023 BMW 540i xDrive, VIN WBA7J2C09PCK55832. Date of loss: 22 Jan 2024, approx. 02:14. Location: median barrier, eastbound frontage road. Claimant statement: 'The car drifted left and hit the barrier. Nobody else was around. Road was clear and dry.' Injuries: none reported by claimant. Police: not called."
+    },
+    {
+      "page": 2,
+      "text": "Damage described: both driver-side doors, front quarter panel, airbags deployed. Vehicle towed to storage. Claimant signature on file."
+    }
+  ],
+  "content_sha256": "9b9f5cd1c8f9c04946b0d3e1a91084d840ab4ccec9f271e956a6574302bc4019"
+}

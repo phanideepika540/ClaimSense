@@ -1,0 +1,13 @@
+{
+  "document_id": "DOC-00034",
+  "claim_id": "CLM-2024-2384",
+  "document_type": "DAMAGE_PHOTOS",
+  "ocr_status": "Completed",
+  "pages": [
+    {
+      "page": 1,
+      "text": "PHOTO LOG: 1 sheet, 9 photographs taken in the parking garage on 16 Feb 2024. Long key scratches across the hood, roof and both front doors; both mirror housings broken. Damage consistent with vandalism."
+    }
+  ],
+  "content_sha256": "30e9a705640e1be2849b4ba93d31b72e371f4103d9d5f3060b74c95d15d2016f"
+}

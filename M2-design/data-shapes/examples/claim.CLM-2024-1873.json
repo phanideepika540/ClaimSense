@@ -1,0 +1,21 @@
+{
+  "claim_id": "CLM-2024-1873",
+  "policy_id": "POL-TXA-88113",
+  "vehicle_vin": "WBA7J2C09PCK55832",
+  "vehicle_year": 2023,
+  "vehicle_make": "BMW",
+  "vehicle_model": "540i xDrive",
+  "vehicle_acv_usd": 68000,
+  "incident_date": "2024-01-22",
+  "incident_type": "Single-vehicle accident",
+  "incident_description": "Claimant states vehicle drifted into median barrier at 2:14 AM. No witnesses. Road was clear and dry.",
+  "damage_description": "Both driver-side doors, front quarter panel, airbags deployed",
+  "repair_estimate_usd": 31200,
+  "injuries_reported": false,
+  "police_report_filed": false,
+  "assigned_adjuster": "carol",
+  "prior_claims_12mo": 2,
+  "fraud_risk_score": 0.87,
+  "claim_status": "Under Investigation",
+  "created_at": "2024-01-22T08:00:00Z"
+}

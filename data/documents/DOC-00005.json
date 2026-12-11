@@ -1,0 +1,13 @@
+{
+  "document_id": "DOC-00005",
+  "claim_id": "CLM-2024-1873",
+  "document_type": "DAMAGE_PHOTOS",
+  "ocr_status": "Completed",
+  "pages": [
+    {
+      "page": 1,
+      "text": "PHOTO LOG: 1 sheet, 6 photographs taken at the storage yard on 22 Jan 2024. Driver-side doors pushed in, front quarter panel torn, both front airbags and the driver curtain airbag deployed. Barrier paint transfer on the front left corner."
+    }
+  ],
+  "content_sha256": "576277d89877888a1678e65f83ad4c22e3ca5a7ec62b1b4faf61133d4155fb71"
+}

@@ -1,0 +1,13 @@
+{
+  "document_id": "DOC-00037",
+  "claim_id": "CLM-2024-2457",
+  "document_type": "DAMAGE_PHOTOS",
+  "ocr_status": "Completed",
+  "pages": [
+    {
+      "page": 1,
+      "text": "PHOTO LOG: 1 sheet, 12 photographs at the tow yard on 29 Jan 2024. Roof crushed above the driver seat, A and B pillars deformed, all airbags deployed, glass broken throughout."
+    }
+  ],
+  "content_sha256": "46ce432f525ad8f23114ba98e721aa8f8e4bce96bfbe53c7d1ba8b851997031f"
+}

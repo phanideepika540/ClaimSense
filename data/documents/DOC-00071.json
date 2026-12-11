@@ -1,0 +1,13 @@
+{
+  "document_id": "DOC-00071",
+  "claim_id": "CLM-2024-3187",
+  "document_type": "RENTAL_RECEIPT",
+  "ocr_status": "Completed",
+  "pages": [
+    {
+      "page": 1,
+      "text": "RENTAL RECEIPT. Rental from 19 Jan 2024, mid-size sedan, 14 days, total $826."
+    }
+  ],
+  "content_sha256": "83a8b0ccc71f6be67513d0095096c86a5d55bd8bf46e99957b9880acbd3a4525"
+}
