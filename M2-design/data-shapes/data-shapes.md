@@ -1,6 +1,6 @@
 # Synthetic data shapes: claims, policies, documents
 
-All data is synthetic. Shapes are defined once, in [../contracts/client_systems.py](../contracts/client_systems.py). Examples in [examples/](examples/) are generated through those models by [build_examples.py](build_examples.py), so an example can't drift from its contract.
+All data is synthetic. Shapes are defined once, in [src/claimsense/contracts.py](../../src/claimsense/contracts.py). Examples in [examples/](examples/) are generated through those models by [build_examples.py](build_examples.py), so an example can't drift from its contract.
 
 ## Claim (`ClaimRecord`), 20 in the fixture
 | Field | Type | Rule / source quirk |

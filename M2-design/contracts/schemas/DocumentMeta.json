@@ -1,6 +1,7 @@
 {
   "$defs": {
     "DocumentType": {
+      "description": "The seven document types in the store (M1 integrations.md; data-findings.md \"Shape\").",
       "enum": [
         "FNOL_FORM",
         "POLICE_REPORT",
@@ -15,7 +16,7 @@
     }
   },
   "additionalProperties": false,
-  "description": "GET /claims/{claim_id}/documents -> 200 list[DocumentMeta].",
+  "description": "GET /claims/{claim_id}/documents -> 200 list[DocumentMeta].\nMetadata only; the fixture store has no text (data-findings.md F8). ocr_status decides citability.",
   "properties": {
     "document_id": {
       "examples": [

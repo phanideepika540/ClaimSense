@@ -1,0 +1,114 @@
+{
+  "$defs": {
+    "ClaimStatus": {
+      "description": "The claims system's own status. Read-only to ClaimSense: nothing here can write it (contracts.md R5).",
+      "enum": [
+        "Approved",
+        "Under Investigation",
+        "Pending Review",
+        "Escalated"
+      ],
+      "title": "ClaimStatus",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "GET /claims?assigned_adjuster={user}&view=summary   (the adjuster's worklist)\nGET /claims?view=summary                              (every claim: claims_manager / siu only)\n\nNo free text, no VIN, no policy holder: enough to pick a claim. The two status fields are\nDERIVED by the claims system from the latest recommendation and its decision (R12).",
+  "properties": {
+    "claim_id": {
+      "examples": [
+        "CLM-2024-1873"
+      ],
+      "pattern": "^CLM-\\d{4}-\\d{4}$",
+      "title": "Claim Id",
+      "type": "string"
+    },
+    "policy_id": {
+      "examples": [
+        "POL-TXA-88113"
+      ],
+      "pattern": "^POL-[A-Z]{3}-\\d{5}$",
+      "title": "Policy Id",
+      "type": "string"
+    },
+    "incident_date": {
+      "format": "date",
+      "title": "Incident Date",
+      "type": "string"
+    },
+    "incident_type": {
+      "title": "Incident Type",
+      "type": "string"
+    },
+    "repair_estimate_usd": {
+      "description": "Whole US dollars. Money is never a float.",
+      "minimum": 0,
+      "title": "Repair Estimate Usd",
+      "type": "integer"
+    },
+    "claim_status": {
+      "$ref": "#/$defs/ClaimStatus"
+    },
+    "assigned_adjuster": {
+      "examples": [
+        "carol"
+      ],
+      "pattern": "^[a-z][a-z0-9_.-]{1,31}$",
+      "title": "Assigned Adjuster",
+      "type": "string"
+    },
+    "latest_recommendation_id": {
+      "anyOf": [
+        {
+          "pattern": "^REC-[0-9A-Z]{10,26}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Latest Recommendation Id"
+    },
+    "latest_outcome": {
+      "anyOf": [
+        {
+          "enum": [
+            "APPROVE",
+            "FLAG",
+            "ROUTE",
+            "DENY"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Latest Outcome"
+    },
+    "recommendation_status": {
+      "default": "NONE",
+      "enum": [
+        "NONE",
+        "PENDING",
+        "CONFIRMED",
+        "OVERRIDDEN"
+      ],
+      "title": "Recommendation Status",
+      "type": "string"
+    }
+  },
+  "required": [
+    "claim_id",
+    "policy_id",
+    "incident_date",
+    "incident_type",
+    "repair_estimate_usd",
+    "claim_status",
+    "assigned_adjuster"
+  ],
+  "title": "ClaimListItem",
+  "type": "object"
+}

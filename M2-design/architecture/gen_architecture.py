@@ -1,6 +1,13 @@
 """Generate architecture.svg. Pure stdlib. Edit coordinates here, rerun, re-render.
 
 Render to PNG (Windows):  msedge --headless=new --window-size=1860,1120 --screenshot=architecture.png architecture.svg
+
+Where this comes from (traceability):
+  - CHARTER.md section 8, week 2 exit gate: "code/model boundary on the diagram". Blue boxes are
+    deterministic code, orange boxes are model judgment.
+  - architecture.md: the numbered arrows are its data flows 1-14 and the boxes its "Box by box" list.
+  - problem-statement.md "The constraint": identity, access, dates and money stay in code.
+  - CHARTER.md section 4: the three client systems drawn on the right.
 """
 from pathlib import Path
 from xml.sax.saxutils import escape
@@ -16,11 +23,13 @@ out = []
 
 
 def rect(x, y, w, h, fill, stroke, rx=8, dash=None, sw=1.5):
+    """Append an SVG rounded rectangle (optionally dashed) to the drawing."""
     d = f' stroke-dasharray="{dash}"' if dash else ""
     out.append(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{rx}" fill="{fill}" stroke="{stroke}" stroke-width="{sw}"{d}/>')
 
 
 def text(x, y, s, size=13, weight="normal", color=None, anchor="start", italic=False):
+    """Append one line of XML-escaped SVG text."""
     st = ' font-style="italic"' if italic else ""
     out.append(f'<text x="{x}" y="{y}" font-size="{size}" font-weight="{weight}" fill="{color or C["text"]}" '
                f'text-anchor="{anchor}"{st}>{escape(s)}</text>')
@@ -36,6 +45,8 @@ KIND = {
 
 
 def box(x, y, w, h, title, lines=(), kind="code", cols=None):
+    """Draw a component box; `kind` picks the colour (code / model / client system / store / external),
+    which is how the diagram shows the code/model boundary."""
     fill, stroke, tcol = KIND[kind]
     rect(x, y, w, h, fill, stroke, sw=1.6)
     text(x + 10, y + 20, title, 13.5, "bold", tcol)
@@ -48,6 +59,7 @@ def box(x, y, w, h, title, lines=(), kind="code", cols=None):
 
 
 def badge(x, y, n):
+    """Draw a numbered circle: the data-flow number that architecture.md describes."""
     out.append(f'<circle cx="{x}" cy="{y}" r="11" fill="{C["arrow"]}" stroke="#FFFFFF" stroke-width="1.5"/>')
     text(x, y + 4.5, str(n), 12, "bold", "#FFFFFF", "middle")
 
@@ -56,6 +68,7 @@ badges = []
 
 
 def arrow(points, n=None, at=None, label=None, lpos=None, both=False, dash=None, size=11.5):
+    """Draw a polyline arrow, optionally with a flow number (badges are drawn last, on top) and a label."""
     pts = " ".join(f"{x},{y}" for x, y in points)
     d = f' stroke-dasharray="{dash}"' if dash else ""
     ms = ' marker-start="url(#arr)"' if both else ""

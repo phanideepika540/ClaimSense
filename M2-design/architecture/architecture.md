@@ -22,7 +22,7 @@ Code decides **who may see what, which dates and amounts are true, and whether a
 | 10 | Recommendation writer → boundary → Claims management | `POST /claims/{id}/recommendations` | code | `Idempotency-Key`; append-only; status `PENDING_ADJUSTER_CONFIRMATION`; never `claim_status` |
 | 11 | API → Web UI | response with every field labelled `deterministic` or `model_judgment`, plus `verdict_source`; a refusal carries no claim data | code | Response model is typed; the UI renders the label next to each field |
 | 12 | Web UI → API → DynamoDB `reviews` | adjuster confirm / override + reason code | code | Same auth and entitlement path; each override becomes a new eval case |
-| 13 | API and boundary → DynamoDB `audit_log`, CloudWatch | audit record per call (user, action, resource, decision); logs, metrics, traces | code | Audit table is append-only (IAM denies update and delete); alarm on p95 or 5xx |
+| 13 | Boundary → DynamoDB `audit_log`; API and boundary → CloudWatch | audit record per call (user, action, resource, decision); logs, metrics, traces | code | One audit trail, written only by the boundary; the API's own `assess_claim` rows go through it (DECISIONS.md 2026-12-21). Audit table is append-only (IAM denies update and delete; only the boundary's task role may write); alarm on p95 or 5xx |
 | 14 | GitHub Actions → ECR → ECS | container image | code | Eval gate must pass or the image is never pushed |
 
 ## What sits on which side

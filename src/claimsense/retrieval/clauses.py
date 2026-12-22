@@ -2,6 +2,10 @@
 
 Deterministic and auditable. `ClauseSearch` is created per request and records every clause ID
 it returns; the output guard only accepts clause citations from that record.
+
+Source: DECISIONS.md 2026-12-03 "Clause retrieval is in-process BM25, not a managed vector store";
+architecture.md flow 8 ("Code records every retrieved clause ID for the guard") and "Box by box" (Clause search);
+success-criteria.md guardrail 4; risk-register.md #2.
 """
 from __future__ import annotations
 
@@ -21,11 +25,13 @@ _STOP = set("a an and or the of to in on for by is are be with your you we our a
 
 
 def tokenize(text: str) -> list[str]:
+    """Lower-case words and numbers, minus common stop words."""
     return [t for t in _TOK.findall(text.lower()) if t not in _STOP]
 
 
 @dataclass(frozen=True)
 class Clause:
+    """One policy clause from data/clauses.jsonl (the synthetic 31-clause corpus)."""
     clause_id: str
     section: str
     text: str
@@ -34,6 +40,7 @@ class Clause:
 
 
 class BM25Index:
+    """A BM25 keyword index over the clauses (the section title counts twice). Same query -> same results."""
     def __init__(self, clauses: list[Clause], k1: float = 1.5, b: float = 0.75):
         self.clauses = clauses
         self.k1, self.b = k1, b
@@ -45,6 +52,8 @@ class BM25Index:
         self.idf = {t: math.log(1 + (n - f + 0.5) / (f + 0.5)) for t, f in df.items()}
 
     def search(self, query: str, k: int = 5) -> list[tuple[Clause, float]]:
+        """The top k clauses for the query with their scores; ties broken by clause id, so results are stable
+        (deterministic and auditable, DECISIONS.md 2026-12-03)."""
         q = tokenize(query)
         scores = []
         for i, tf in enumerate(self.tf):
@@ -62,7 +71,8 @@ class BM25Index:
 
 @lru_cache(maxsize=4)
 def load_index(path: Path | None = None) -> BM25Index:
-    path = path or SETTINGS.clauses_path
+    """Load data/clauses.jsonl and build the index once per process (cached)."""
+    path =path or SETTINGS.clauses_path
     clauses = []
     for line in path.read_text(encoding="utf-8").splitlines():
         if line.strip():
@@ -79,6 +89,7 @@ class ClauseSearch:
     queries: list[str] = field(default_factory=list)
 
     def __call__(self, query: str, k: int = 5) -> list[dict]:
+        """Search, remember every returned clause id in `retrieved` (guard G1's allow-list), and return the hits."""
         self.queries.append(query)
         hits = self.index.search(query, k)
         for c, _ in hits:

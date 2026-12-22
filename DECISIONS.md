@@ -2,6 +2,20 @@
 
 Engagement decision log (ADR-lite). Newest first.
 
+## 2026-12-22 - Cognito access tokens, not ID tokens
+- **Decision:** With `CLAIMSENSE_AUTH=cognito`, every service (API, boundary, mock client systems) accepts only a Cognito **access** token, through one verifier (`access/tokens.py`). It checks: RS256 only, key from the pool's JWKS, `iss` = the pool, `token_use=access`, `client_id` = our app client, and `exp`. `username` becomes the user and must match `assigned_adjuster`. `cognito:groups` filtered to adjuster / claims_manager / siu become the roles. The console signs in through the Cognito hosted login (auth code + PKCE, public client) and keeps the token in `sessionStorage`. The user pool is built with CDK in us-east-1. MFA is off for the synthetic pilot users. Dev HS256 tokens stay for CI, evals and local runs (`CLAIMSENSE_AUTH=dev`), and `/dev/token` exists only in dev mode.
+- **Why:** Access tokens are meant to authorise API calls, and ID tokens are meant to tell the client who signed in. An ID token has `aud` but no `token_use=access`, so accepting it would let any token the pool issued for any app reach our data. Pinning RS256 blocks the "alg none" and "HS256 signed with the public key" attacks. A single verifier means the API, the boundary and the mocks can't drift apart on what they accept.
+- **Alternatives considered:** ID tokens (rejected for the reason above). ALB-level Cognito auth only (rejected: the boundary must re-verify on its own, because it is the policy enforcement point). Refresh tokens or an httpOnly cookie session (deferred: a backend-for-frontend is more work than a pilot console needs; `sessionStorage` is cleared when the tab closes).
+- **Owner:** FDE team, with the CISO consulted
+- **Revisit when:** Before production, turn MFA on, set the token lifetime and refresh policy, and decide whether the console moves to a cookie session. Revisit also if the client wants federation (SAML/OIDC) with its own identity provider.
+
+## 2026-12-21 - One audit trail, owned by the boundary service
+- **Decision:** With the boundary running as its own service, it holds the only audit sink. The claimsense container keeps no audit sink. It sends its own `assess_claim` rows to the boundary (`POST /v1/audit`), which accepts only that action and takes user, roles and request ID from the verified token and header, never from the request body. Every data-access row (reads, writes, refusals) is written by the boundary's own methods.
+- **Why:** An auditor reconstructs a request from one place, in time order, with one request ID across every row. That maps directly onto one DynamoDB table with an append-only IAM policy. The claimsense container runs model code that reads untrusted documents, so it must not be able to write, edit or hide data-access rows.
+- **Alternatives considered:** Each container keeps its own sink and `/dev/audit` merges them (rejected: two trails to protect, two tables in AWS, and a request that spans both can't be read in order without a merge step). Claimsense writes every row (rejected: the component that holds the data must be the one that records access to it).
+- **Owner:** FDE team, with the CISO consulted
+- **Revisit when:** The client wants audit in its own SIEM. The boundary then forwards the same rows there.
+
 ## 2026-12-03 - Integration topology: point-to-point via the boundary for the pilot, iPaaS for production
 - **Decision:** The pilot calls the three client systems point-to-point, only through the data access boundary. The production target is the client's iPaaS. The boundary stays in front of the iPaaS for entitlement and audit, and its adapters are repointed.
 - **Why:** Three systems with request/reply calls in five weeks don't justify a hub. Production adds more systems and needs the central governance and monitoring an iPaaS provides.

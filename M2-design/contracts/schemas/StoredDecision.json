@@ -1,0 +1,96 @@
+{
+  "additionalProperties": false,
+  "description": "GET /claims/{claim_id}/decisions -> 200 list[StoredDecision], oldest first.",
+  "properties": {
+    "idempotency_key": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Idempotency Key",
+      "type": "string"
+    },
+    "claim_id": {
+      "examples": [
+        "CLM-2024-1873"
+      ],
+      "pattern": "^CLM-\\d{4}-\\d{4}$",
+      "title": "Claim Id",
+      "type": "string"
+    },
+    "recommendation_id": {
+      "pattern": "^REC-[0-9A-Z]{10,26}$",
+      "title": "Recommendation Id",
+      "type": "string"
+    },
+    "recommended_outcome": {
+      "enum": [
+        "APPROVE",
+        "FLAG",
+        "ROUTE",
+        "DENY"
+      ],
+      "title": "Recommended Outcome",
+      "type": "string"
+    },
+    "decision": {
+      "enum": [
+        "CONFIRMED",
+        "OVERRIDDEN"
+      ],
+      "title": "Decision",
+      "type": "string"
+    },
+    "final_outcome": {
+      "enum": [
+        "APPROVE",
+        "FLAG",
+        "ROUTE",
+        "DENY"
+      ],
+      "title": "Final Outcome",
+      "type": "string"
+    },
+    "reason": {
+      "anyOf": [
+        {
+          "maxLength": 1000,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Reason"
+    },
+    "decided_by": {
+      "examples": [
+        "carol"
+      ],
+      "pattern": "^[a-z][a-z0-9_.-]{1,31}$",
+      "title": "Decided By",
+      "type": "string"
+    },
+    "decision_id": {
+      "pattern": "^DEC-[0-9A-Z]{10,26}$",
+      "title": "Decision Id",
+      "type": "string"
+    },
+    "decided_at": {
+      "format": "date-time",
+      "title": "Decided At",
+      "type": "string"
+    }
+  },
+  "required": [
+    "idempotency_key",
+    "claim_id",
+    "recommendation_id",
+    "recommended_outcome",
+    "decision",
+    "final_outcome",
+    "decided_by",
+    "decision_id",
+    "decided_at"
+  ],
+  "title": "StoredDecision",
+  "type": "object"
+}

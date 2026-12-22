@@ -2,14 +2,26 @@
 
 ## Run it with one command (Docker)
 ```powershell
-docker compose up --build -d      # mocks :8101-8103 + API/page :8000; waits for health
-docker compose ps                 # both 'healthy'
-docker compose logs -f api        # follow the API
+docker compose up --build -d      # client-systems :8101-8103, boundary :8200, claimsense (API/page) :8000
+docker compose ps                 # all three 'healthy'
+docker compose logs -f claimsense # follow the API (or: boundary, client-systems)
 docker compose down               # stop everything
 ```
-Brain and `OPENAI_API_KEY` come from `.env` at run time (never baked into the image; see `.dockerignore`).
-Inside the stack the API reaches the mocks as `http://mocks:8101` etc. `.runtime/` is mounted, so audit and
-recommendations stay visible on the host. One image serves every process; the command picks which.
+Three containers, one image (the command picks which process):
+
+| Service | Runs | Can reach |
+|---|---|---|
+| `claimsense` | adjuster console, API, pipeline, agents, guard (`python -m claimsense.api`) | `boundary` only (network `app`) |
+| `boundary` | data access boundary: re-verifies the JWT, entitlement, the one audit trail (`python -m claimsense.boundary_service`) | `client-systems` (network `data`) |
+| `client-systems` | the three mock client systems (`python -m mock_systems`) | nothing |
+
+`claimsense` has `CLAIMSENSE_BOUNDARY_URL=http://boundary:8200` and no client-system URLs. It isn't on the `data`
+network, so the boundary is the only path to client data (DECISIONS.md 2026-12-03; audit ownership 2026-12-21).
+Brain and `OPENAI_API_KEY` come from `.env` at run time, given to `claimsense` only (never baked into the image;
+see `.dockerignore`). `.runtime/` is mounted, so audit (`.runtime/audit.jsonl`, written by the boundary) and
+recommendations stay visible on the host.
+
+Without `CLAIMSENSE_BOUNDARY_URL` (CLI, pytest, evals, CI) the same `DataAccessBoundary` class runs in-process.
 
 ## Run it without Docker
 ```powershell
@@ -34,45 +46,77 @@ $env:PYTHONPATH="src"; $env:CLAIMSENSE_BACKEND="http"
 ```
 OpenAPI docs for each mock: http://127.0.0.1:8101/docs (and 8102, 8103).
 
-### ClaimSense API + test page
+### With the boundary as its own service (the compose shape, without Docker)
 ```powershell
-.\.venv\Scripts\python -m claimsense.api            # http://127.0.0.1:8000/  (page)   /docs  (OpenAPI)
+.\.venv\Scripts\python -m mock_systems                                                  # terminal 1
+$env:PYTHONPATH="src"; $env:CLAIMSENSE_BACKEND="http"; .\.venv\Scripts\python -m claimsense.boundary_service   # terminal 2, :8200
+$env:PYTHONPATH="src"; $env:CLAIMSENSE_BOUNDARY_URL="http://127.0.0.1:8200"; .\.venv\Scripts\python -m claimsense.api   # terminal 3, :8000
+```
+
+### ClaimSense API + adjuster console
+```powershell
+.\.venv\Scripts\python -m claimsense.api            # http://127.0.0.1:8000/  (console)   /docs  (OpenAPI)
 ```
 | Route | Kept in M4? |
 |---|---|
 | `POST /v1/claims/{id}/assess` `{message?, run_id?}` -> AssessmentResponse (HTTP status = `http_status`) | yes |
 | `GET /v1/claims/{id}/dossier` (code only, no model, nothing written) | yes |
-| `GET /health`, `GET /` (the page) | yes |
-| `GET /dev/users`, `POST /dev/token`, `GET /dev/claims`, `GET /dev/audit?request_id=` | **no**: dev only (`CLAIMSENSE_DEV_ENDPOINTS`); Cognito login replaces `/dev/token` |
+| `GET /v1/claims?assigned_to=&all=` worklist with derived status (adjuster: own only; claims_manager / siu: anyone's or all) | yes |
+| `GET /v1/claims/{id}` claim, policy, documents, linked claims, recommendation history + decisions, `can_decide` | yes |
+| `POST /v1/claims/{id}/recommendations/{rec_id}/decision` `{decision: CONFIRMED\|OVERRIDDEN, final_outcome?, reason?}` (R9-R12) | yes |
+| `GET /health`, `GET /` (the adjuster console), `GET /auth/config` (public: which sign-in the console uses) | yes |
+| `GET /dev/claims`, `GET /dev/audit?request_id=` | **no**: dev only (`CLAIMSENSE_DEV_ENDPOINTS`) |
+| `GET /dev/users`, `POST /dev/token` | **no**: only when dev endpoints are on **and** `CLAIMSENSE_AUTH=dev` |
 
 `/v1` routes need `Authorization: Bearer <JWT>`; the same token is forwarded to the client systems. `X-Request-Id` is echoed (generated if absent).
+
+### Sign-in: dev tokens or Cognito
+One verifier (`access/tokens.py`) is used by the API, the boundary service and the mock client systems. Set the mode in `.env`:
+
+| Setting | Meaning |
+|---|---|
+| `CLAIMSENSE_AUTH` | `dev` (default): HS256 tokens from `/dev/token`, for CI, evals and local runs. `cognito`: only Cognito **access** tokens are accepted |
+| `COGNITO_REGION` | default `us-east-1` |
+| `COGNITO_USER_POOL_ID`, `COGNITO_CLIENT_ID` | required in cognito mode; every service refuses to start without them |
+| `COGNITO_DOMAIN` | hosted login domain, e.g. `https://<prefix>.auth.us-east-1.amazoncognito.com` (the console's sign-in page) |
+
+In cognito mode the console redirects to the hosted login (auth code + PKCE) and keeps the access token in `sessionStorage`. Users map as `username` → user and Cognito groups `adjuster` / `claims_manager` / `siu` → roles. Why access tokens: DECISIONS.md 2026-12-22.
+
+Two-user test in cognito mode: the app client needs `ALLOW_USER_PASSWORD_AUTH`, and the passwords go in your local `.env` only, never in the repo:
+```powershell
+# .env: TWO_USER_PASSWORD_CAROL=...   TWO_USER_PASSWORD_ALICE=...
+.\.venv\Scripts\python scripts\two_user_test.py
+```
 
 ## Mock client systems (`mock_systems/`)
 | System | Port | Endpoints | Behaves like a source system |
 |---|---|---|---|
-| Claims management | 8101 | `GET /claims/{id}`, `GET /claims?vehicle_vin=&view=summary`, `GET/POST /claims/{id}/recommendations` | raw `M/D/YYYY` dates and `Yes/No`; idempotent write R1â€“R6; no endpoint can change `claim_status` |
+| Claims management | 8101 | `GET /claims/{id}`, `GET /claims?vehicle_vin=&view=summary`, `GET /claims?assigned_adjuster=&view=summary`, `GET/POST /claims/{id}/recommendations`, `GET /claims/{id}/decisions`, `POST /claims/{id}/recommendations/{rec}/decision` | raw `M/D/YYYY` dates and `Yes/No`; idempotent writes R1–R8 and R9–R12 (re-checks R9 against the token); recommendations and decisions reload from `.runtime/mock_systems/*.jsonl`; no endpoint can change `claim_status` |
 | Policy admin | 8102 | `GET /policies/{id}` | returns holder names and the stale `policy_status`; ClaimSense's adapter drops / renames them |
 | Document store | 8103 | `GET /claims/{id}/documents`, `GET /documents/{id}` | text only for OCR-Completed documents, else `409 ocr_pending` |
 
-All routes need `Authorization: Bearer <dev JWT>` (401) and `X-Request-Id` (400) and answer errors as `ErrorBody`. Dev knobs: `MOCK_FAILURE_RATE` (random 503s, to exercise retries) and `MOCK_LATENCY_MS`. Swap in the client's real systems by changing `CLAIMS_API_URL` / `POLICY_API_URL` / `DOCUMENTS_API_URL`.
+All routes need `Authorization: Bearer <JWT>` (401; dev or Cognito, the same verifier as the API) and `X-Request-Id` (400) and answer errors as `ErrorBody`. Dev knobs: `MOCK_FAILURE_RATE` (random 503s, to exercise retries) and `MOCK_LATENCY_MS`. Swap in the client's real systems by changing `CLAIMS_API_URL` / `POLICY_API_URL` / `DOCUMENTS_API_URL`.
 
 ## Layout
 | Path | What | Side |
 |---|---|---|
+| `src/claimsense/contracts.py` | typed client-system contracts (Pydantic, strict); the single source for the app, mocks, evals and data scripts. Documented in `M2-design/contracts/contracts.md` | code |
 | `src/claimsense/integrations/` | `ClientSystems` seam; `fixture_backend.py` (in-process, CI); `http_backend.py` (REST to the client systems: token forwarding, retries, strict parsing) | code |
-| `src/claimsense/access/` | `boundary.py` entitlement + audit before any fetch; `identity.py` + `dev_tokens.py` dev users and HS256 tokens (**M4: Cognito**); `audit.py` (**M4: DynamoDB**) | code |
+| `src/claimsense/access/` | `boundary.py` entitlement + audit before any fetch; `remote_boundary.py` the same methods over HTTP to the boundary service; `identity.py` (`caller_from_bearer`) + `tokens.py` (the one token verifier: dev HS256 or Cognito access tokens) + `dev_tokens.py` dev users; `audit.py` (**M4: DynamoDB**) | code |
+| `src/claimsense/boundary_service/` | the boundary as its own FastAPI service (`python -m claimsense.boundary_service`, port 8200): re-verifies the JWT on every `/v1` route, wraps `DataAccessBoundary`, owns the one audit trail | code |
 | `src/claimsense/deterministic/` | `rules.py` reference rules; `dossier.py` frozen dossier: term, peril, coverage, deductible, ratio, net, linked claims, citable docs, evidence gaps, `red_flags`, injection scan | code |
 | `src/claimsense/retrieval/` | BM25 clause search that logs every retrieved ID | code |
 | `src/claimsense/agents/` | Coverage, Fraud & consistency, Severity, Decision drafter: `openai_brain.py` (Agents SDK, strict outputs, tracing off) and `mock_brain.py` (CI stand-in) | model |
-| `src/claimsense/guard.py` | G1â€“G7 output checks; any failure â†’ `deterministic_fallback` ROUTE | code |
-| `src/claimsense/writer.py` | idempotent recommendation write (R1â€“R7) | code |
+| `src/claimsense/guard.py` | G1–G7 output checks; any failure → `deterministic_fallback` ROUTE | code |
+| `src/claimsense/writer.py` | idempotent recommendation write (R1–R7) | code |
 | `src/claimsense/pipeline.py` | fixed orchestration + labelled response | code |
-| `src/claimsense/api/` | FastAPI service (`server.py`) + adjuster test page (`static/index.html`) | code |
+| `src/claimsense/api/` | FastAPI service (`server.py`) + adjuster console (`static/index.html`); decisions in `src/claimsense/decisions.py` | code |
 | `data/` | fixture CSVs, 64 authored document bodies (`author_documents.py`), 31-clause corpus | data |
 | `evals/run_eval.py` | golden-set runner + gate | |
+| `scripts/validate_fixtures.py` | checks every fixture row against the contracts; regenerates `M2-design/contracts/schemas/` | |
 
 ## What is a placeholder until M4
-The boundary as its own service, Cognito JWT verification (`api/server.py::_caller`), DynamoDB audit/reviews, the production UI, deploy. The interfaces they plug into are in place.
+The Cognito user pool itself (CDK), DynamoDB audit/reviews, the production UI, deploy. The interfaces they plug into are in place. Done in M4: the boundary as its own service (compose `boundary`), and Cognito access-token verification in code (`CLAIMSENSE_AUTH=cognito`).
 
 ## Note on mock-brain scores
 `mock_brain.py` is a rule stand-in so CI can run without a key. It was written with the golden set in view, so its 100% says the plumbing, guard and writer work, **not** that the product judges well. Decision accuracy is measured with `--brain openai`.

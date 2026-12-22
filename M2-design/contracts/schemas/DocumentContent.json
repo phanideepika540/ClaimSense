@@ -2,6 +2,7 @@
   "$defs": {
     "DocumentPage": {
       "additionalProperties": false,
+      "description": "One page of a document's text (untrusted).",
       "properties": {
         "page": {
           "minimum": 1,
@@ -23,6 +24,7 @@
       "type": "object"
     },
     "DocumentType": {
+      "description": "The seven document types in the store (M1 integrations.md; data-findings.md \"Shape\").",
       "enum": [
         "FNOL_FORM",
         "POLICE_REPORT",

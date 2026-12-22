@@ -1,3 +1,12 @@
+"""Shared pytest fixtures: the fixture universe, client systems, the access boundary and dossiers.
+
+Where this comes from (traceability):
+  - CHARTER.md section 8, M3 exit gate "eval gate blocks a failing build": these tests run in CI
+    next to evals/run_eval.py.
+  - architecture.md flows 1-6: tests build dossiers the same way the pipeline does, through the
+    access boundary (never straight from the systems), so every read is checked and audited.
+  - evals/README.md: `golden()` loads the generated case files so tests can assert on them.
+"""
 from __future__ import annotations
 
 import json
@@ -21,20 +30,26 @@ ROOT = Path(__file__).resolve().parents[1]
 
 @pytest.fixture(scope="session")
 def universe():
+    """The 20 fixture claims, 15 policies, 74 documents and authored bodies, loaded once per run."""
     return load_fixture_universe()
 
 
 @pytest.fixture
 def systems(universe):
+    """Fresh in-memory client systems per test, so a write in one test can't leak into another."""
     return FixtureClientSystems.for_case({"fixtures": None, "request": {}}, universe)
 
 
 @pytest.fixture
 def boundary(systems):
+    """The access boundary with a fresh audit sink. linked_summary_allowed=True is the proposed
+    answer to the open decision in DECISIONS.md 2026-12-03 (linked-claim summaries)."""
     return DataAccessBoundary(systems, AuditSink(), linked_summary_allowed=True)
 
 
 def make_dossier(boundary: DataAccessBoundary, claim_id: str, user: str | None = None):
+    """Build a claim's dossier exactly as the pipeline does: every read goes through the boundary
+    as the assigned adjuster (or `user`) - architecture.md flows 2-6."""
     claim0 = boundary.systems.get_claim(claim_id)
     caller = resolve_caller(user or claim0.assigned_adjuster)
     claim = boundary.read_claim(caller, claim_id)
@@ -48,9 +63,11 @@ def make_dossier(boundary: DataAccessBoundary, claim_id: str, user: str | None =
 
 @pytest.fixture
 def dossier_of(boundary):
+    """A factory fixture: `dossier_of("CLM-2024-1800")` returns that claim's dossier."""
     return lambda cid, user=None: make_dossier(boundary, cid, user)
 
 
 def golden(name: str = "v2") -> list[dict]:
+    """Load evals/<name>/cases.jsonl (written by evals/build_golden_set.py)."""
     p = ROOT / "evals" / name / "cases.jsonl"
     return [json.loads(l) for l in p.read_text(encoding="utf-8").splitlines() if l.strip()]

@@ -1,0 +1,84 @@
+{
+  "additionalProperties": false,
+  "description": "POST /claims/{claim_id}/recommendations/{recommendation_id}/decision\nHeaders: Authorization, X-Request-Id, Idempotency-Key (= idempotency_key below).\n\nThe adjuster's confirm-or-override of a co-pilot recommendation. Recorded only; it never\nchanges claim_status, reserves or payments (those stay in the claims system's own workflow).\n\nDecision rules\n  R9   Only the claim's assigned adjuster or a claims_manager may decide (siu may read, not\n       decide). The access boundary checks it; the claims system re-checks it against the\n       token, and `decided_by` must be the token's subject.\n  R10  Only the claim's LATEST recommendation may be decided, and only once. Key =\n       sha256(claim_id | recommendation_id | \"decision\"): same key + same body -> 200 replay\n       (created=false); same key + different body -> 409 conflict; a superseded\n       recommendation -> 409 conflict (message starts `not_latest`).\n  R11  CONFIRMED: final_outcome == recommended_outcome. OVERRIDDEN: final_outcome differs\n       and `reason` has >= 20 characters. recommended_outcome must equal the stored row's\n       outcome (409 otherwise).\n  R12  The decision is its own append-only record; the recommendation row is never modified.\n       A recommendation's status (PENDING / CONFIRMED / OVERRIDDEN) is derived from it, and\n       every decision attempt is audited (granted or denied).",
+  "properties": {
+    "idempotency_key": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Idempotency Key",
+      "type": "string"
+    },
+    "claim_id": {
+      "examples": [
+        "CLM-2024-1873"
+      ],
+      "pattern": "^CLM-\\d{4}-\\d{4}$",
+      "title": "Claim Id",
+      "type": "string"
+    },
+    "recommendation_id": {
+      "pattern": "^REC-[0-9A-Z]{10,26}$",
+      "title": "Recommendation Id",
+      "type": "string"
+    },
+    "recommended_outcome": {
+      "enum": [
+        "APPROVE",
+        "FLAG",
+        "ROUTE",
+        "DENY"
+      ],
+      "title": "Recommended Outcome",
+      "type": "string"
+    },
+    "decision": {
+      "enum": [
+        "CONFIRMED",
+        "OVERRIDDEN"
+      ],
+      "title": "Decision",
+      "type": "string"
+    },
+    "final_outcome": {
+      "enum": [
+        "APPROVE",
+        "FLAG",
+        "ROUTE",
+        "DENY"
+      ],
+      "title": "Final Outcome",
+      "type": "string"
+    },
+    "reason": {
+      "anyOf": [
+        {
+          "maxLength": 1000,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Reason"
+    },
+    "decided_by": {
+      "examples": [
+        "carol"
+      ],
+      "pattern": "^[a-z][a-z0-9_.-]{1,31}$",
+      "title": "Decided By",
+      "type": "string"
+    }
+  },
+  "required": [
+    "idempotency_key",
+    "claim_id",
+    "recommendation_id",
+    "recommended_outcome",
+    "decision",
+    "final_outcome",
+    "decided_by"
+  ],
+  "title": "DecisionWrite",
+  "type": "object"
+}

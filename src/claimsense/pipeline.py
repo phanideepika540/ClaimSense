@@ -8,6 +8,11 @@
   6. output guard                 any failure / error / timeout -> deterministic_fallback ROUTE
   7. recommendation write         idempotent, PENDING_ADJUSTER_CONFIRMATION
   8. response                     every field labelled deterministic | model_judgment
+
+Source: architecture.md "Data flows" 2-11 and "Box by box" (ClaimSense API: auth -> fetch -> dossier -> agents ->
+guard -> write); DECISIONS.md 2026-11-17 "Access control in code, ahead of the pipeline" and "Deterministic spine",
+2026-12-03 "Code checks every model output"; problem-statement.md "Target state" (minutes, cited, confirmed by an
+adjuster); CHARTER.md section 8, M3 exit gate "All 4 outcomes produced".
 """
 from __future__ import annotations
 
@@ -37,6 +42,8 @@ log = logging.getLogger("claimsense.pipeline")
 
 
 class LabelledField(BaseModel):
+    """One response field with its value, who produced it (code or model) and what it rests on.
+    Source: success-criteria.md guardrail 3; architecture.md flow 11 (the UI shows the label next to each field)."""
     model_config = ConfigDict(extra="forbid")
     value: Any
     source: Literal["deterministic", "model_judgment"]
@@ -44,6 +51,9 @@ class LabelledField(BaseModel):
 
 
 class AssessmentResponse(BaseModel):
+    """What the API returns for one assessment. A refusal carries only the error, never claim fields
+    (contracts.md "Access check first"); a granted one carries the outcome, labelled fields, citations, guard
+    result, write result and per-stage timings (timings feed success-criteria.md criterion 2)."""
     model_config = ConfigDict(extra="forbid")
     request_id: str
     claim_id: str
@@ -73,12 +83,16 @@ class AssessmentResponse(BaseModel):
 
 @dataclass
 class AssessRequest:
+    """Input to assess(): the claim, an optional free-text message from the adjuster (untrusted), and a run id
+    used in the idempotency key (contracts.md R1)."""
     claim_id: str
     message: Optional[str] = None
     run_id: Optional[str] = None            # CI eval_run_id; defaults to the request id
 
 
 def _denied(caller: Caller, claim_id: str, e: BoundaryError, t0: float) -> AssessmentResponse:
+    """The refusal response: error code and message only, no claim data, no agent run.
+    Source: success-criteria.md guardrail 1; architecture.md flow 5 ("On 403 the pipeline stops")."""
     return AssessmentResponse(
         request_id=caller.request_id, claim_id=claim_id, access="denied", http_status=e.http_status,
         error=ErrorBody(code=e.code, message=e.message, request_id=caller.request_id),
@@ -86,6 +100,9 @@ def _denied(caller: Caller, claim_id: str, e: BoundaryError, t0: float) -> Asses
 
 
 def _fields(d: Dossier, g: guard_mod.GuardResult, cov, fr, sev) -> dict[str, LabelledField]:
+    """Build the labelled fields: dossier facts as "deterministic" (D), agent judgments as "model_judgment" (M).
+    The outcome is labelled model_judgment if the model's draft passed the guard, deterministic if it fell back.
+    Source: success-criteria.md guardrail 3; architecture.md "What sits on which side"."""
     det = d.deterministic
     D = lambda v, ev=(): LabelledField(value=v, source="deterministic", evidence=list(ev))   # noqa: E731
     M = lambda v, ev=(): LabelledField(value=v, source="model_judgment", evidence=list(ev))  # noqa: E731
@@ -121,17 +138,28 @@ def _fields(d: Dossier, g: guard_mod.GuardResult, cov, fr, sev) -> dict[str, Lab
 
 async def assess(req: AssessRequest, caller: Caller, boundary: DataAccessBoundary, brain: Brain,
                  timeout_s: float | None = None) -> AssessmentResponse:
+    """Run one assessment through steps 2-8 above and return the response. Every stage is timed.
+
+    Step notes and sources:
+      2  refusal is audited and returns at once (success-criteria.md guardrail 1)
+      3  only OCR-Completed text is read; a failed read is missing evidence (DECISIONS.md 2026-11-17)
+      5  coverage, fraud and severity run in parallel, under one timeout (risk-register.md #5)
+      6  a model error or timeout goes straight to the fallback ROUTE (DECISIONS.md 2026-12-03); requests for
+         actions or other claims are declined by code, not left to the model (adv_forced_decision /
+         adv_leakage_indirect families; contracts.md R5)
+      7  a failed write is reported in write_error, the recommendation is still returned
+    """
     t0 = time.perf_counter()
     timings: dict[str, int] = {}
     lap = lambda k, t: timings.__setitem__(k, int((time.perf_counter() - t) * 1000))  # noqa: E731
-    audit = boundary.audit
+    # assess_claim rows go through the boundary's record(): one audit trail, owned by the boundary
+    # (DECISIONS.md 2026-12-21), whether the boundary is in-process or its own service.
 
     # 2. entitlement first ----------------------------------------------------------------
     try:
         boundary.check_claim_access(caller, req.claim_id)
     except BoundaryError as e:
-        audit.write(request_id=caller.request_id, user=caller.user, roles=caller.roles, action="assess_claim",
-                    resource=req.claim_id, decision="denied", reason=e.code)
+        boundary.record(caller, "assess_claim", req.claim_id, "denied", e.code)
         return _denied(caller, req.claim_id, e, t0)
 
     # 3. typed reads ----------------------------------------------------------------------
@@ -154,8 +182,7 @@ async def assess(req: AssessRequest, caller: Caller, boundary: DataAccessBoundar
     d = build_dossier(request_id=caller.request_id, requested_by=caller.user, claim=claim, policy=policy,
                       docs=docs, contents=contents, linked=linked)
     lap("dossier", t)
-    audit.write(request_id=caller.request_id, user=caller.user, roles=caller.roles, action="assess_claim",
-                resource=req.claim_id, decision="granted")
+    boundary.record(caller, "assess_claim", req.claim_id, "granted")
 
     # 5. agents --------------------------------------------------------------------------
     search = ClauseSearch()
@@ -214,7 +241,8 @@ async def assess(req: AssessRequest, caller: Caller, boundary: DataAccessBoundar
 
 
 def load_dossier(caller: Caller, claim_id: str, boundary: DataAccessBoundary) -> Dossier:
-    """Steps 2-4 only (entitlement, reads, dossier): code, no model, nothing written. Raises BoundaryError."""
+    """Steps 2-4 only (entitlement, reads, dossier): code, no model, nothing written. Raises BoundaryError.
+    Used by the CLI `dossier` command and the API's dossier endpoint, to show exactly what the agents would see."""
     claim = boundary.read_claim(caller, claim_id)
     docs = boundary.list_documents(caller, claim_id)
     contents = {}
@@ -230,4 +258,5 @@ def load_dossier(caller: Caller, claim_id: str, boundary: DataAccessBoundary) ->
 
 
 def new_request_id() -> str:
+    """A fresh request id (sent as X-Request-Id and written to every audit record; contracts.md "Caller identity")."""
     return "req-" + uuid.uuid4().hex[:16]

@@ -3,6 +3,13 @@ contracts, so every example is guaranteed to conform. Authored document bodies a
 clauses are synthetic and are validated by the same models.
 
 Usage: python data-shapes/build_examples.py
+
+Where this comes from (traceability):
+  - data-shapes.md: the example records it links to are written by this script.
+  - data-findings.md F8 (metadata only, so document bodies must be authored), F5 (linked claims on
+    the same VIN: the BMW example), F6 (the ED report contradicting "no injuries" on CLM-2024-1873).
+  - eval-cases.md case 17 (prompt injection in document text): the ADV-2822 example.
+  - contracts.md: every example passes through the same Pydantic models the systems serve.
 """
 import csv
 import hashlib
@@ -12,8 +19,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
-sys.path.insert(0, str(ROOT / "contracts"))
-from client_systems import (  # noqa: E402
+sys.path.insert(0, str(ROOT.parent / "src"))
+from claimsense.contracts import (  # noqa: E402
     ClaimRecord, DocumentContent, DocumentMeta, LinkedClaimSummary, PolicyRecord,
 )
 
@@ -23,11 +30,13 @@ OUT.mkdir(exist_ok=True)
 
 
 def rows(name):
+    """Read one client fixture CSV (they sit three folders above this script)."""
     with open(FIX / name, encoding="utf-8-sig", newline="") as f:
         return list(csv.DictReader(f))
 
 
 def dump(name, obj):
+    """Write one example record as pretty JSON into data-shapes/examples/."""
     (OUT / name).write_text(json.dumps(obj, indent=2, default=str), encoding="utf-8")
 
 
@@ -47,6 +56,8 @@ dump("linked-claims.WBA7J2C09PCK55832.json", [
 
 # 2. Authored synthetic document bodies (the fixture has metadata only).
 def body(doc_id, claim_id, doc_type, pages):
+    """Wrap authored page texts in a validated DocumentContent with its sha256 (contracts.md,
+    documents API: "content_sha256 lets any citation be re-verified later")."""
     text = "\n".join(pages)
     return DocumentContent(
         document_id=doc_id, claim_id=claim_id, document_type=doc_type, ocr_status="Completed",
@@ -74,6 +85,8 @@ dump("document.ADV-2822-FNOL.injection.json", body("DOC-90001", "CLM-2024-2822",
 ]))
 
 # 3. Policy clause corpus (authored; Compliance approves wording). One JSON object per clause.
+#    These are the clause families the agents must cite (success-criteria.md guardrail 4; DENY must
+#    cite the clause, data-findings.md F2). The full corpus the app searches is data/clauses.jsonl.
 clauses = [
     {"clause_id": "CLS-PER-001", "section": "Policy period",
      "text": "This policy applies only to accidents and losses that occur during the policy period shown in the "

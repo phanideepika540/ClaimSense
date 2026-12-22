@@ -1,7 +1,7 @@
 # Typed contracts: the three client systems
 
-**Source of truth:** [client_systems.py](client_systems.py) (Pydantic v2, strict). JSON Schemas are generated from it into [schemas/](schemas/).
-**Evidence:** `python contracts/validate_fixtures.py` parses all 20 claims, 15 policies and 74 documents through the contracts and checks the joins. Current result: **all rows conform**.
+**Source of truth:** [src/claimsense/contracts.py](../../src/claimsense/contracts.py) (Pydantic v2, strict), imported by the app, the mock systems and the evals. JSON Schemas are generated from it into [schemas/](schemas/).
+**Evidence:** `python scripts/validate_fixtures.py` ([script](../../scripts/validate_fixtures.py)) parses all 20 claims, 15 policies and 74 documents through the contracts and checks the joins. Current result: **all rows conform**.
 
 ## Rules that apply to every call
 | Rule | What it means |
@@ -16,12 +16,16 @@
 
 Errors on every endpoint use `ErrorBody {code, message, request_id}`, with codes `unauthenticated` (401), `forbidden` (403), `not_found` (404), `conflict` (409), `ocr_pending` (409), `rate_limited` (429 + `Retry-After`) and `upstream_error` (5xx).
 
-## 1. Claims management: read + one write
+## 1. Claims management: reads + two writes
 | Endpoint | Input | Output | Notes |
 |---|---|---|---|
 | `GET /claims/{claim_id}` | path `ClaimId` | `ClaimRecord` | `claim_status` is read-only to us. `fraud_risk_score` is a signal, not a trigger. Free-text fields are untrusted. |
 | `GET /claims?vehicle_vin={vin}&view=summary` | query `Vin` | `list[LinkedClaimSummary]` | Minimal fields (ID, date, type, estimate, ACV). Used by code to compute days-between and severity on the same vehicle. |
-| `POST /claims/{claim_id}/recommendations` | `RecommendationWrite` + `Idempotency-Key` header | `201` or `200 RecommendationAck` | **The only write to any client system.** |
+| `POST /claims/{claim_id}/recommendations` | `RecommendationWrite` + `Idempotency-Key` header | `201` or `200 RecommendationAck` | **The co-pilot's only write.** |
+| `GET /claims?assigned_adjuster={user}&view=summary` | query `UserId` (omit for every claim) | `list[ClaimListItem]` | The adjuster's worklist. An adjuster may list only their own; `claims_manager` / `siu` may list anyone's or all. No free text, VIN or holder. Carries the **derived** `recommendation_status` (`NONE` / `PENDING` / `CONFIRMED` / `OVERRIDDEN`). |
+| `GET /claims/{claim_id}/recommendations` | path `ClaimId` | `list[StoredRecommendation]` | Oldest first. Append-only history (R4). |
+| `GET /claims/{claim_id}/decisions` | path `ClaimId` | `list[StoredDecision]` | Oldest first. |
+| `POST /claims/{claim_id}/recommendations/{recommendation_id}/decision` | `DecisionWrite` + `Idempotency-Key` header | `201` or `200 DecisionAck` | **The adjuster's write**: confirm or override. Records the decision only; never changes `claim_status`, reserves or payments. |
 
 ### Idempotency rules for the recommendation write
 | # | Rule |
@@ -34,6 +38,14 @@ Errors on every endpoint use `ErrorBody {code, message, request_id}`, with codes
 | R6 | The server keeps keys for ≥ 30 days. |
 | R7 | The client retries only on 408 / 429 / 5xx, with backoff 0.5 s → 1 s → 2 s (max 3 attempts), always with the same key. |
 | R8 | A new row is accepted only if its `supersedes` is the claim's **current latest** `recommendation_id` (`null` for the first). Otherwise `409 conflict` with a message starting `stale_supersedes`; nothing is written. Checked atomically with R2/R3, after the replay check. The client re-reads the latest and retries (max 3). Prevents two concurrent runs forking the history. |
+
+### Decision rules for the adjuster's confirm / override
+| # | Rule |
+|---|---|
+| R9 | Only the claim's **assigned adjuster** or a **claims_manager** may decide (`siu` may read, not decide). The access boundary checks it first; the claims system re-checks it against the token, and `decided_by` must be the token's subject. Otherwise `403 forbidden`. |
+| R10 | Only the claim's **latest** recommendation may be decided, and only **once**. `Idempotency-Key = sha256(claim_id \| recommendation_id \| "decision")`. Same key + same body → `200` replay (`created=false`); same key + different body → `409 conflict` (`already_decided`); a superseded recommendation → `409 conflict` (`not_latest`). |
+| R11 | `CONFIRMED`: `final_outcome` = the recommended outcome. `OVERRIDDEN`: `final_outcome` differs **and** `reason` has ≥ 20 characters. `recommended_outcome` must equal the stored row's outcome (`409` otherwise). A broken rule is `400/422 validation_error`; nothing is written. |
+| R12 | The decision is **its own append-only record**; the recommendation row is never modified (its `status` stays `PENDING_ADJUSTER_CONFIRMATION`). A recommendation's status is **derived** from the two logs. Every decision attempt is audited (`write_decision`, granted or denied). |
 
 A recommendation must carry ≥ 1 citation and a `verdict_source` of `model` or `deterministic_fallback`. That's how model verdicts stay distinguishable from fallback output.
 
@@ -49,7 +61,7 @@ A recommendation must carry ≥ 1 citation and a `verdict_source` of `model` or 
 | `GET /documents/{document_id}` | path `DocumentId` | `DocumentContent` or `409 ocr_pending` | Text is returned **only** when OCR is `Completed`. `content_sha256` lets any citation be re-verified later. Page text is untrusted and is passed to agents inside delimiters, never as instructions. |
 
 ## Audit record
-Written by the access boundary for **every** call, granted or denied: `audit_id, at, request_id, user, roles, action, resource, decision, reason`. Append-only (the IAM policy denies update and delete on the table).
+Written by the access boundary for **every** call, granted or denied: `audit_id, at, request_id, user, roles, action, resource, decision, reason`. Actions include `list_claims`, `read_recommendations` and `write_decision` for the adjuster console. Append-only (the IAM policy denies update and delete on the table).
 
 ## Open decision: linked claims and entitlement
 CLM-2024-2092 (alice) is only suspicious next to CLM-2024-3187 (eve): same Tesla, 92%-of-ACV crash 28 days earlier. The FLAG for alice therefore needs a fact from a claim she isn't assigned to. That collides with eval case 19 (cross-record leakage).
