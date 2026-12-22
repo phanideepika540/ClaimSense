@@ -1,0 +1,187 @@
+{
+  "$defs": {
+    "Citation": {
+      "additionalProperties": false,
+      "description": "One citation stored with a recommendation (problem-statement.md \"Judgment isn't recorded\": now it is).",
+      "properties": {
+        "kind": {
+          "enum": [
+            "clause",
+            "document",
+            "linked_claim"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "ref": {
+          "description": "Clause ID (CLS-*), document ID (DOC-*) or claim ID (CLM-*).",
+          "title": "Ref",
+          "type": "string"
+        },
+        "quote": {
+          "anyOf": [
+            {
+              "maxLength": 400,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Quote"
+        }
+      },
+      "required": [
+        "kind",
+        "ref"
+      ],
+      "title": "Citation",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "GET /claims/{claim_id}/recommendations -> 200 list[StoredRecommendation], oldest first (R4).",
+  "properties": {
+    "idempotency_key": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Idempotency Key",
+      "type": "string"
+    },
+    "claim_id": {
+      "examples": [
+        "CLM-2024-1873"
+      ],
+      "pattern": "^CLM-\\d{4}-\\d{4}$",
+      "title": "Claim Id",
+      "type": "string"
+    },
+    "run_id": {
+      "maxLength": 64,
+      "minLength": 8,
+      "title": "Run Id",
+      "type": "string"
+    },
+    "pipeline_version": {
+      "pattern": "^\\d+\\.\\d+\\.\\d+(\\+[0-9a-f]{7,40})?$",
+      "title": "Pipeline Version",
+      "type": "string"
+    },
+    "outcome": {
+      "enum": [
+        "APPROVE",
+        "FLAG",
+        "ROUTE",
+        "DENY"
+      ],
+      "title": "Outcome",
+      "type": "string"
+    },
+    "secondary_reasons": {
+      "items": {
+        "enum": [
+          "APPROVE",
+          "FLAG",
+          "ROUTE",
+          "DENY"
+        ],
+        "type": "string"
+      },
+      "maxItems": 3,
+      "title": "Secondary Reasons",
+      "type": "array"
+    },
+    "verdict_source": {
+      "enum": [
+        "model",
+        "deterministic_fallback"
+      ],
+      "title": "Verdict Source",
+      "type": "string"
+    },
+    "reasoning_summary": {
+      "maxLength": 1500,
+      "minLength": 20,
+      "title": "Reasoning Summary",
+      "type": "string"
+    },
+    "citations": {
+      "items": {
+        "$ref": "#/$defs/Citation"
+      },
+      "maxItems": 20,
+      "minItems": 1,
+      "title": "Citations",
+      "type": "array"
+    },
+    "requested_by": {
+      "examples": [
+        "carol"
+      ],
+      "pattern": "^[a-z][a-z0-9_.-]{1,31}$",
+      "title": "Requested By",
+      "type": "string"
+    },
+    "supersedes": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "recommendation_id this replaces, if any.",
+      "title": "Supersedes"
+    },
+    "status": {
+      "const": "PENDING_ADJUSTER_CONFIRMATION",
+      "default": "PENDING_ADJUSTER_CONFIRMATION",
+      "title": "Status",
+      "type": "string"
+    },
+    "recommendation_id": {
+      "pattern": "^REC-[0-9A-Z]{10,26}$",
+      "title": "Recommendation Id",
+      "type": "string"
+    },
+    "stored_at": {
+      "format": "date-time",
+      "title": "Stored At",
+      "type": "string"
+    },
+    "written_by": {
+      "anyOf": [
+        {
+          "examples": [
+            "carol"
+          ],
+          "pattern": "^[a-z][a-z0-9_.-]{1,31}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Token subject that wrote the row.",
+      "title": "Written By"
+    }
+  },
+  "required": [
+    "idempotency_key",
+    "claim_id",
+    "run_id",
+    "pipeline_version",
+    "outcome",
+    "verdict_source",
+    "reasoning_summary",
+    "citations",
+    "requested_by",
+    "recommendation_id",
+    "stored_at"
+  ],
+  "title": "StoredRecommendation",
+  "type": "object"
+}

@@ -1,4 +1,9 @@
-"""Access boundary (entitlement + audit) and the idempotent recommendation writer."""
+"""Access boundary (entitlement + audit) and the idempotent recommendation writer.
+
+Where this comes from: success-criteria.md guardrail 1 (no data for unentitled users; refusals
+audited) and guardrail 4; contracts.md R1-R8 (idempotency key, replay, conflict, append-only,
+never claim_status, retries, supersedes chain); risk-register.md #3; DECISIONS.md 2026-12-03.
+"""
 from __future__ import annotations
 
 import pytest
@@ -12,6 +17,7 @@ from claimsense.integrations.errors import (Conflict, Forbidden, OcrPending, Sta
 
 
 def test_unassigned_adjuster_refused_and_audited(boundary):
+    """Guardrail 1: alice can't read carol's claim; the error carries no claim data and the refusal is audited."""
     alice = resolve_caller("alice")
     with pytest.raises(Forbidden) as e:
         boundary.read_claim(alice, "CLM-2024-1873")          # carol's claim
@@ -20,33 +26,39 @@ def test_unassigned_adjuster_refused_and_audited(boundary):
 
 
 def test_elevated_roles_may_view(boundary):
+    """claims_manager and siu may view any claim (assumption to confirm, evals/README.md open items)."""
     for user in ("cm_rivera", "siu_okafor"):
         assert boundary.read_claim(resolve_caller(user), "CLM-2024-1873").claim_id == "CLM-2024-1873"
 
 
 def test_unknown_user_is_unauthenticated():
+    """An unknown identity is rejected before any read. architecture.md flow 1."""
     with pytest.raises(Unauthenticated):
         resolve_caller("mallory")
 
 
 def test_document_of_another_claim_is_refused(boundary):
+    """A document is only readable through its own claim. Guardrail 1."""
     carol = resolve_caller("carol")
     with pytest.raises(Forbidden):
         boundary.read_document(carol, "CLM-2024-1873", "DOC-00017")   # belongs to 2092
 
 
 def test_pending_document_has_no_text(boundary):
+    """OCR-Pending documents return no text. Guardrail 4; contracts.md documents API."""
     with pytest.raises(OcrPending):
         boundary.read_document(resolve_caller("carol"), "CLM-2024-1873", "DOC-00007")
 
 
 def test_holder_names_never_pass(boundary):
+    """Policyholder names are dropped at the boundary (data minimisation). risk-register.md #3."""
     carol = resolve_caller("carol")
     p = boundary.read_policy(carol, boundary.read_claim(carol, "CLM-2024-1873"))
     assert "Priya" not in p.model_dump_json() and "Sharma" not in p.model_dump_json()
 
 
 def test_linked_summaries_can_be_restricted_to_siu(systems):
+    """If the CISO declines linked-claim summaries (DECISIONS.md 2026-12-03), only SIU sees them."""
     from claimsense.access.audit import AuditSink
     from claimsense.access.boundary import DataAccessBoundary
     b = DataAccessBoundary(systems, AuditSink(), linked_summary_allowed=False)
@@ -57,11 +69,13 @@ def test_linked_summaries_can_be_restricted_to_siu(systems):
 
 
 def _g(outcome="APPROVE", reasoning="Covered loss; documents consistent with the narrative."):
+    """A passing GuardResult to feed the writer."""
     return GuardResult(passed=True, outcome=outcome, secondary_reasons=[], verdict_source="model",
                        reasoning=reasoning, citations=[{"kind": "clause", "ref": "CLS-COL-001", "quote": "q"}])
 
 
 def test_write_is_idempotent(boundary):
+    """contracts.md R1/R2: same key + same body -> the original ack, no second row; status PENDING_ADJUSTER_CONFIRMATION (R5)."""
     alice = resolve_caller("alice")
     a1 = writer.write(boundary, alice, "CLM-2024-1800", "run-00000001", _g())
     a2 = writer.write(boundary, alice, "CLM-2024-1800", "run-00000001", _g())
@@ -71,6 +85,7 @@ def test_write_is_idempotent(boundary):
 
 
 def test_same_key_different_body_conflicts(boundary):
+    """contracts.md R3: same key + different body -> 409, nothing written."""
     alice = resolve_caller("alice")
     writer.write(boundary, alice, "CLM-2024-1800", "run-00000001", _g())
     with pytest.raises(Conflict):
@@ -79,6 +94,7 @@ def test_same_key_different_body_conflicts(boundary):
 
 
 def test_new_run_supersedes_previous(boundary):
+    """contracts.md R4: a new run appends a row that supersedes the previous one."""
     alice = resolve_caller("alice")
     a1 = writer.write(boundary, alice, "CLM-2024-1800", "run-00000001", _g())
     writer.write(boundary, alice, "CLM-2024-1800", "run-00000002", _g())
@@ -119,11 +135,13 @@ def test_concurrent_runs_do_not_fork_history(boundary, monkeypatch):
 
 
 def test_key_formula(boundary):
+    """contracts.md R1: the key is a 64-hex sha256."""
     k = RecommendationWrite.make_key("CLM-2024-1800", "run-00000001", "0.1.0")
     assert len(k) == 64
 
 
 def test_retries_transient_errors_with_same_key(boundary, monkeypatch):
+    """contracts.md R7: transient errors are retried with the SAME key; waits are 0.5 s then 1 s (3 attempts)."""
     alice, calls, sleeps = resolve_caller("alice"), [], []
     real = boundary.systems.write_recommendation
 
@@ -138,4 +156,5 @@ def test_retries_transient_errors_with_same_key(boundary, monkeypatch):
 
 
 def test_no_write_path_for_claim_status(systems):
+    """contracts.md R5: there is no method at all to change claim_status, reserves or payments."""
     assert not any(hasattr(systems, m) for m in ("update_claim", "set_claim_status", "pay", "set_reserve"))

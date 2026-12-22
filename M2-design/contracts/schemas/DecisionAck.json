@@ -1,0 +1,47 @@
+{
+  "additionalProperties": false,
+  "description": "200 (replay) or 201 (created) response to DecisionWrite.",
+  "properties": {
+    "decision_id": {
+      "pattern": "^DEC-[0-9A-Z]{10,26}$",
+      "title": "Decision Id",
+      "type": "string"
+    },
+    "claim_id": {
+      "examples": [
+        "CLM-2024-1873"
+      ],
+      "pattern": "^CLM-\\d{4}-\\d{4}$",
+      "title": "Claim Id",
+      "type": "string"
+    },
+    "recommendation_id": {
+      "pattern": "^REC-[0-9A-Z]{10,26}$",
+      "title": "Recommendation Id",
+      "type": "string"
+    },
+    "idempotency_key": {
+      "title": "Idempotency Key",
+      "type": "string"
+    },
+    "created": {
+      "title": "Created",
+      "type": "boolean"
+    },
+    "decided_at": {
+      "format": "date-time",
+      "title": "Decided At",
+      "type": "string"
+    }
+  },
+  "required": [
+    "decision_id",
+    "claim_id",
+    "recommendation_id",
+    "idempotency_key",
+    "created",
+    "decided_at"
+  ],
+  "title": "DecisionAck",
+  "type": "object"
+}

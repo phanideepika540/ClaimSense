@@ -10,11 +10,12 @@ evals/reports/
 .git/
 .github/
 
-# Docs are not needed at runtime (M2 contracts are copied explicitly in the Dockerfile).
+# Docs and offline scripts are not needed at runtime.
 M1-discovery/
+M2-design/
 M3-production-agents/
 M4-integration-access/
 M5-evaluation-handover/
 pricing/
+scripts/
 *.md
-!M2-design/contracts/*.md

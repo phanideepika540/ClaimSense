@@ -17,7 +17,6 @@ RUN pip install -r requirements.txt
 COPY src ./src
 COPY mock_systems ./mock_systems
 COPY data ./data
-COPY M2-design/contracts ./M2-design/contracts
 
 # Run as a non-root user; .runtime is the only place it writes.
 RUN useradd --create-home --uid 10001 claimsense \

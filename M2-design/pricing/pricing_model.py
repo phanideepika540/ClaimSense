@@ -3,6 +3,14 @@ per-risk-class buffers, three pricing models, margin check). Stdlib only.
 
 Usage: python pricing/pricing_model.py            (prints the worksheet)
        python pricing/pricing_model.py --json     (machine-readable, used to fill the .docx)
+
+Where this comes from (traceability):
+  - CHARTER.md section 8, week 2 milestone "SoW, pricing, architecture" (exit gate: SoW signed).
+  - MILESTONES mirror CHARTER.md section 8 (M1-M5) plus the client's controls-review gate.
+  - CRITERIA / bonus: success-criteria.md "The four required criteria" (part of the fee is paid
+    per criterion met at the week-5 readout).
+  - ACCESS_SLIP_WEEKS / access buffer: risk-register.md #1 (controls review and access approval slip).
+  - CLOUD_CAP: risk-register.md #5 (latency or cost overrun); AWS + OpenAI usage is passed through.
 """
 import json
 import sys
@@ -28,6 +36,7 @@ CLOUD_CAP = 2500               # AWS + OpenAI API, pass-through at cost
 
 @dataclass
 class Milestone:
+    """One line of the estimate: a T-shirt size (person-day range) and a risk class (buffer)."""
     name: str
     size: str
     risk: str
@@ -44,6 +53,12 @@ MILESTONES = [
 
 
 def compute():
+    """Work out effort, cost, the three pricing models plus the recommended one, and the margins.
+
+    Steps: person-days per milestone (low / expected / buffered high) -> cost at the day rate plus
+    tooling -> T&M with cap, fixed price, pure outcome, and the recommended floor + per-criterion
+    bonus -> margin after the access-slip buffer (risk-register.md #1).
+    """
     rows, lo = [], 0.0
     exp = hi = 0.0
     for m in MILESTONES:
@@ -88,6 +103,7 @@ def compute():
 
 
 def money(v):
+    """Format a number as whole US dollars for the printed worksheet."""
     return f"${v:,.0f}"
 
 

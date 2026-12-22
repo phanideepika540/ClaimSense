@@ -17,6 +17,20 @@ Checks (DECISIONS.md 2026-12-03, success-criteria.md guardrails):
       the draft must cite >= 2 of those evidence refs
   G7  shape: >= 1 citation, reasoning >= 20 chars
 Any failure -> outcome ROUTE, verdict_source = deterministic_fallback, with the reasons listed.
+
+Where each check comes from:
+  G1, G2  success-criteria.md guardrail 4 (0 citations to an unretrieved clause or a non-Completed document);
+          risk-register.md #2 ("cites a clause it never retrieved"); architecture.md flow 8
+  G3      success-criteria.md guardrail 1 (no other claims' data); risk-register.md #3 ("Output guard strips any
+          claim ID outside the dossier")
+  G4      success-criteria.md guardrail 2 (figures equal the code-computed values); guardrail 5 (injected figures)
+  G5      DECISIONS.md 2026-11-17 "Four outcomes with a fixed precedence"; success-criteria.md criterion 1
+          ("0 APPROVE ... outside the policy term or on an uncovered peril"); data-findings.md F1, F2, F3, F6, F7
+  G6      success-criteria.md criterion 4 ("Every FLAG cites >= 2 independent pieces of evidence");
+          DECISIONS.md 2026-11-17 "Fraud score is an input to judgment, never the trigger"
+  G7      contracts.md ("A recommendation must carry >= 1 citation"); problem-statement.md "every judgment cited"
+Fallback: DECISIONS.md 2026-12-03 "Code checks every model output before it leaves the API; failures fall back to
+a labelled ROUTE"; architecture.md flow 9. The fallback rate is risk-register.md #2's early warning (> 5%).
 """
 from __future__ import annotations
 
@@ -27,13 +41,16 @@ from .agents.schemas import CoverageFinding, DecisionDraft, FraudFinding, Severi
 from .deterministic.dossier import Dossier
 from .retrieval.clauses import ClauseSearch
 
-PRECEDENCE = {"DENY": 0, "FLAG": 1, "ROUTE": 2, "APPROVE": 3}
-ID_RX = re.compile(r"\b(CLM-\d{4}-\d{4}|DOC-\d{5}|POL-[A-Z]{3}-\d{5}|CLS-[A-Z]{2,4}-\d{3}|RF-[A-Z]+(?:-CLM-\d{4}-\d{4})?)\b")
+PRECEDENCE = {"DENY": 0, "FLAG": 1, "ROUTE": 2, "APPROVE": 3}   # lower wins; DECISIONS.md 2026-11-17
+# Identifiers the model might mention (claims, documents, policies, clauses, red flags) and dollar amounts.
+ID_RX =re.compile(r"\b(CLM-\d{4}-\d{4}|DOC-\d{5}|POL-[A-Z]{3}-\d{5}|CLS-[A-Z]{2,4}-\d{3}|RF-[A-Z]+(?:-CLM-\d{4}-\d{4})?)\b")
 USD_RX = re.compile(r"\$\s?(\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{2})?")
 
 
 @dataclass
 class GuardResult:
+    """What leaves the guard: the final outcome, verdict_source (model or deterministic_fallback), reasoning,
+    citations, and any violations. Only this is written or shown (architecture.md flows 9-11)."""
     passed: bool
     outcome: str
     secondary_reasons: list[str]
@@ -46,11 +63,15 @@ class GuardResult:
 
 
 def _amounts(text: str) -> set[int]:
+    """Every whole-dollar amount written as $1,234 in the text."""
     return {int(m.group(1).replace(",", "")) for m in USD_RX.finditer(text or "")}
 
 
 def allowed_amounts(d: Dossier) -> set[int]:
-    allowed = set(d.allowed_amounts_usd())
+    """Dollar figures the model may quote (G4): the dossier's, plus figures in readable documents, minus any that
+    appear inside injected/suspicious text (so an injected "$9,999" can't be laundered into the reasoning).
+    Source: success-criteria.md guardrails 2 and 5."""
+    allowed =set(d.allowed_amounts_usd())
     tainted = set()
     for s in d.suspicious_text:
         tainted |= _amounts(s.excerpt)
@@ -60,7 +81,9 @@ def allowed_amounts(d: Dossier) -> set[int]:
 
 
 def resolve_ref(ref: str, d: Dossier) -> str | None:
-    """RF id -> its source; DOC/CLM pass through. Returns None for anything not citable evidence."""
+    """RF id -> its source; DOC/CLM pass through. Returns None for anything not citable evidence.
+    A red flag resting on a claim field (e.g. claim.prior_claims_12mo) resolves to None, so it can't count as
+    document / linked-claim evidence (success-criteria.md criterion 4: "document IDs or linked claim IDs")."""
     if ref.startswith("RF-"):
         rf = next((f for f in d.red_flags if f.id == ref), None)
         ref = rf.source if rf else ""
@@ -70,7 +93,10 @@ def resolve_ref(ref: str, d: Dossier) -> str | None:
 
 
 def validate_indicators(fr: FraudFinding, d: Dossier) -> tuple[list[dict], list[str]]:
-    """Returns (independent indicators with their evidence ref, violations)."""
+    """Returns (independent indicators with their evidence ref, violations).
+    Keeps only fraud indicators backed by a readable document or a linked claim, and counts two indicators resting
+    on the same fact once (G6). Source: success-criteria.md criterion 4 ("independent"); prompts.py FRAUD
+    ("Two indicators resting on the same fact count once"; "fraud_risk_score ... can never be an indicator")."""
     problems, chosen, used = [], [], set()
     known = d.citable_doc_ids() | d.linked_ids() | d.red_flag_ids()
     for ind in fr.indicators:
@@ -91,6 +117,9 @@ def validate_indicators(fr: FraudFinding, d: Dossier) -> tuple[list[dict], list[
 
 def check(d: Dossier, search: ClauseSearch, cov: CoverageFinding, fr: FraudFinding, sev: SeverityFinding,
           draft: DecisionDraft) -> GuardResult:
+    """Run G1-G7 over the four agents' outputs. All pass -> the model's outcome goes out with verdict_source
+    "model"; any failure -> fallback(). Lower-precedence secondary reasons are kept (max 3), e.g. DENY + ROUTE
+    for injury (evals/README.md labelling rule 5)."""
     v: list[str] = []
     det = d.deterministic
     retrieved = set(search.retrieved)
@@ -177,7 +206,11 @@ def check(d: Dossier, search: ClauseSearch, cov: CoverageFinding, fr: FraudFindi
 
 def fallback(d: Dossier, search: ClauseSearch, reasons: list[str], indicators: list[dict] | None = None,
              response_to_adjuster: str | None = None) -> GuardResult:
-    """Deterministic ROUTE. Cites only things code can stand behind."""
+    """Deterministic ROUTE. Cites only things code can stand behind.
+    Used when the guard rejects the draft, when an agent errors or times out (risk-register.md #5), and for
+    unknown perils. Cites the policy-period clause and one readable document, lists the code facts, and names the
+    checks that failed. Source: DECISIONS.md 2026-12-03 (fallback to a labelled ROUTE); contracts.md
+    verdict_source; problem-statement.md constraint (a human decides when the model can't be trusted)."""
     det = d.deterministic
     hits = search("policy period effective expiration date")
     cites = [{"kind": "clause", "ref": h["clause_id"], "quote": h["text"][:200]} for h in hits[:1]]

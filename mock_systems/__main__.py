@@ -4,6 +4,8 @@
   python -m mock_systems --host 0.0.0.0  # e.g. inside a container
 
 OpenAPI docs: http://127.0.0.1:8101/docs, :8102/docs, :8103/docs
+
+The `client-systems` service in compose.yaml; an ECS service in AWS until real client systems exist.
 """
 from __future__ import annotations
 
@@ -20,6 +22,7 @@ SYSTEMS = [("mock_systems.claims_api:app", int(os.environ.get("CLAIMS_API_PORT",
 
 
 async def _serve(host: str) -> None:
+    """Run the three systems in one process, each on its own port."""
     servers = [uvicorn.Server(uvicorn.Config(app, host=host, port=port, log_level="warning")) for app, port in SYSTEMS]
     for (app, port) in SYSTEMS:
         print(f"  {app.split('.')[1].split(':')[0]:14} http://{host}:{port}   (docs: /docs)")
@@ -27,6 +30,7 @@ async def _serve(host: str) -> None:
 
 
 def main() -> None:
+    """Parse --host, report how many stored recommendations / decisions were reloaded, and serve."""
     p = argparse.ArgumentParser(prog="mock_systems")
     p.add_argument("--host", default="127.0.0.1")
     a = p.parse_args()
@@ -34,6 +38,7 @@ def main() -> None:
     print("Mock client systems (synthetic data; dev tokens only):")
     from . import claims_api
     print(f"  reloaded {claims_api.LOADED} stored recommendation(s) from {claims_api.STORE}")
+    print(f"  reloaded {claims_api.LOADED_DECISIONS} stored decision(s) from {claims_api.DECISION_STORE}")
     asyncio.run(_serve(a.host))
 
 

@@ -1,6 +1,6 @@
 {
   "additionalProperties": false,
-  "description": "Append-only. One per call, granted or denied.",
+  "description": "Append-only. One per call, granted or denied.\nSource: contracts.md \"Audit record\"; success-criteria.md guardrail 1; CHARTER.md M4 \"every call audited\".",
   "properties": {
     "audit_id": {
       "title": "Audit Id",
@@ -44,7 +44,10 @@
         "read_document",
         "write_recommendation",
         "assess_claim",
-        "review_recommendation"
+        "review_recommendation",
+        "list_claims",
+        "read_recommendations",
+        "write_decision"
       ],
       "title": "Action",
       "type": "string"

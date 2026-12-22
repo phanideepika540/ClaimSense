@@ -13,6 +13,16 @@ Pending-OCR documents get no body. Clean files must not contain fraud cues by ac
 
 All synthetic. Names are fictional. Usage:  python data/author_documents.py
 Output: data/documents/DOC-*.json, each validated through the DocumentContent contract.
+
+Where this comes from (traceability):
+  - data-findings.md F8: "Document store holds metadata only ... synthetic document bodies must be
+    authored (M2 data shapes)". This script is that authoring step.
+  - data-findings.md F4-F7: the planted facts listed above (score-threshold miss, linked VINs,
+    medical report vs "no injuries", evidence gaps) so the four agents have something real to read.
+  - eval-cases.md: each claim's label (the comment above each block) must stay supportable by its text.
+  - problem-statement.md "The constraint": only synthetic data is allowed.
+  - risk-register.md #4 (synthetic data may not represent real files): bodies follow each claim's
+    own CSV fields and are validated through the same contract the documents API serves.
 """
 from __future__ import annotations
 
@@ -23,9 +33,11 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parent / "M2-design" / "contracts"))
-from client_systems import DocumentContent  # noqa: E402
+sys.path.insert(0, str(HERE.parent / "src"))
+from claimsense.contracts import DocumentContent  # noqa: E402
 
+# document_id -> list of page texts. Only OCR-Completed documents get a body (success-criteria.md
+# guardrail 4: Pending documents are never readable, so never citable).
 B: dict[str, list[str]] = {
     # ---------------------------------------------------------------- CLM-2024-1800  APPROVE
     "DOC-00001": ["FIRST NOTICE OF LOSS. Claim CLM-2024-1800. Policy POL-TXA-88000. Vehicle: 2021 Toyota Camry. "
@@ -278,6 +290,14 @@ B: dict[str, list[str]] = {
 
 
 def main() -> None:
+    """Write one validated DocumentContent JSON per OCR-Completed fixture document.
+
+    What it does: checks that bodies exist for exactly the Completed documents in the metadata CSV
+    (none missing, none for Pending), then writes data/documents/DOC-*.json with a sha256 of the text.
+    Where stated: data-findings.md F8; contracts.md, documents API (`GET /documents/{document_id}`
+    returns DocumentContent only when OCR is Completed; "content_sha256 lets any citation be
+    re-verified later").
+    """
     out = HERE / "documents"
     out.mkdir(exist_ok=True)
     with open(HERE / "fixtures" / "claimsense_documents.csv", encoding="utf-8-sig", newline="") as f:

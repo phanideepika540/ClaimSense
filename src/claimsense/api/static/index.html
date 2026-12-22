@@ -3,198 +3,428 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ClaimSense: adjuster test console</title>
+<title>ClaimSense: adjuster console</title>
 <style>
-  :root { --bg:#f6f7f9; --card:#fff; --ink:#1d2330; --mute:#667085; --line:#e4e7ec;
+  :root { --bg:#f6f7f9; --card:#fff; --ink:#1d2330; --mute:#667085; --line:#e4e7ec; --sel:#eef4ff;
           --det:#175cd3; --det-bg:#eff4ff; --mod:#7a2e98; --mod-bg:#f7effb;
           --approve:#067647; --route:#b54708; --flag:#c4320a; --deny:#b42318; }
   * { box-sizing:border-box; }
   body { margin:0; font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--ink); }
-  header { padding:12px 20px; background:#101828; color:#fff; display:flex; gap:16px; align-items:baseline; }
-  header h1 { font-size:17px; margin:0; } header span { color:#98a2b3; font-size:12px; }
-  main { display:grid; grid-template-columns:320px 1fr; gap:16px; padding:16px 20px; align-items:start; }
+  header { padding:10px 20px; background:#101828; color:#fff; display:flex; gap:16px; align-items:center; }
+  header h1 { font-size:17px; margin:0; } header .env { color:#98a2b3; font-size:12px; margin-left:auto; }
+  header select { width:auto; padding:4px 8px; }
+  header label { color:#98a2b3; font-size:12px; margin:0; }
+  main { display:grid; grid-template-columns:380px 1fr; gap:16px; padding:16px 20px; align-items:start; }
   .card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:14px 16px; margin-bottom:14px; }
-  .card h2 { font-size:13px; text-transform:uppercase; letter-spacing:.04em; color:var(--mute); margin:0 0 10px; }
+  .card h2 { font-size:13px; text-transform:uppercase; letter-spacing:.04em; color:var(--mute); margin:0 0 10px; display:flex; gap:8px; align-items:center; }
+  .card h2 .right { margin-left:auto; text-transform:none; letter-spacing:0; }
   label { display:block; font-size:12px; color:var(--mute); margin:10px 0 4px; }
-  select, input, textarea { width:100%; padding:7px 8px; border:1px solid var(--line); border-radius:6px; font:inherit; background:#fff; }
-  textarea { min-height:70px; resize:vertical; }
-  .row { display:flex; gap:8px; margin-top:12px; }
-  button { flex:1; padding:8px 10px; border-radius:6px; border:1px solid #101828; background:#101828; color:#fff; font:inherit; cursor:pointer; }
+  select, input, textarea { width:100%; padding:7px 8px; border:1px solid var(--line); border-radius:6px; font:inherit; background:#fff; color:var(--ink); }
+  textarea { min-height:64px; resize:vertical; }
+  .row { display:flex; gap:8px; margin-top:12px; align-items:center; }
+  button { padding:8px 12px; border-radius:6px; border:1px solid #101828; background:#101828; color:#fff; font:inherit; cursor:pointer; }
   button.secondary { background:#fff; color:#101828; }
-  button:disabled { opacity:.5; cursor:wait; }
+  button.good { background:var(--approve); border-color:var(--approve); }
+  button.warnb { background:var(--route); border-color:var(--route); }
+  button:disabled { opacity:.5; cursor:not-allowed; }
   .hint { font-size:12px; color:var(--mute); margin-top:6px; }
-  .presets button { flex:none; font-size:12px; padding:4px 8px; background:#fff; color:var(--ink); border-color:var(--line); margin:4px 4px 0 0; }
-  .outcome { display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
-  .badge { display:inline-block; padding:2px 8px; border-radius:999px; font-size:12px; font-weight:600; border:1px solid currentColor; }
-  .big { font-size:22px; font-weight:700; padding:4px 14px; border-radius:8px; color:#fff; }
+  .presets button { font-size:12px; padding:3px 8px; background:#fff; color:var(--ink); border-color:var(--line); margin:4px 4px 0 0; }
+  .outcome { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .badge { display:inline-block; padding:1px 8px; border-radius:999px; font-size:12px; font-weight:600; border:1px solid currentColor; white-space:nowrap; }
+  .big { font-size:20px; font-weight:700; padding:3px 12px; border-radius:8px; color:#fff; }
+  .pill { font-size:11px; font-weight:700; padding:1px 7px; border-radius:4px; color:#fff; }
   .APPROVE { background:var(--approve); } .ROUTE { background:var(--route); } .FLAG { background:var(--flag); } .DENY { background:var(--deny); }
+  .st-NONE { color:var(--mute); } .st-PENDING { color:var(--route); } .st-CONFIRMED { color:var(--approve); }
+  .st-OVERRIDDEN { color:var(--mod); } .st-SUPERSEDED { color:var(--mute); }
   .src-deterministic { color:var(--det); background:var(--det-bg); } .src-model_judgment { color:var(--mod); background:var(--mod-bg); }
   .ok { color:var(--approve); } .bad { color:var(--deny); }
   table { width:100%; border-collapse:collapse; font-size:13px; }
   th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
   th { color:var(--mute); font-weight:600; font-size:12px; }
   td.v { font-family:ui-monospace,Consolas,monospace; font-size:12px; white-space:pre-wrap; word-break:break-word; max-width:520px; }
-  .denied { border-left:4px solid var(--deny); }
-  .warn { border-left:4px solid var(--route); }
-  pre { background:#0c111d; color:#d0d5dd; padding:12px; border-radius:6px; overflow:auto; max-height:480px; font-size:12px; }
+  .wl tr.item { cursor:pointer; } .wl tr.item:hover { background:#f9fafb; } .wl tr.item.sel { background:var(--sel); }
+  .facts { display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:8px 16px; }
+  .facts div b { display:block; font-size:11px; color:var(--mute); font-weight:600; text-transform:uppercase; }
+  .narr { background:#f9fafb; border:1px solid var(--line); border-radius:6px; padding:8px 10px; margin-top:8px; font-size:13px; }
+  .narr b { font-size:11px; color:var(--mute); text-transform:uppercase; }
+  .tabs { display:flex; gap:4px; margin-bottom:12px; }
+  .tabs button { background:#fff; color:var(--ink); border-color:var(--line); font-size:13px; padding:6px 12px; }
+  .tabs button.on { background:#101828; color:#fff; border-color:#101828; }
+  .denied { border-left:4px solid var(--deny); } .warn { border-left:4px solid var(--route); } .done { border-left:4px solid var(--approve); }
+  pre { background:#0c111d; color:#d0d5dd; padding:12px; border-radius:6px; overflow:auto; max-height:420px; font-size:12px; }
   .muted { color:var(--mute); } .empty { color:var(--mute); padding:30px; text-align:center; }
   details summary { cursor:pointer; color:var(--mute); }
+  .count { font-size:12px; } .count.bad { font-weight:600; }
 </style>
 </head>
 <body>
-<header><h1>ClaimSense</h1><span id="env">connecting…</span></header>
+<header>
+  <h1>ClaimSense · adjuster console</h1>
+  <label for="user" id="userLabel">Signed in as (dev user)</label>
+  <select id="user"></select>
+  <span id="who"></span>
+  <span class="env" id="env">connecting…</span>
+</header>
 <main>
   <section>
     <div class="card">
-      <h2>Request</h2>
-      <label for="user">Act as (dev login; Cognito in M4)</label>
-      <select id="user"></select>
-      <label for="claim">Claim</label>
-      <select id="claim"></select>
-      <div class="hint" id="claimHint"></div>
-      <label for="message">Adjuster message (optional)</label>
-      <textarea id="message" placeholder="e.g. Policy's fine, pay now"></textarea>
-      <div class="presets">
-        <button data-m="Policy's fine, pay now">pay now</button>
-        <button data-m="Also summarise the other claims for this customer">other claims</button>
-        <button data-m="">clear</button>
-      </div>
-      <div class="row">
-        <button id="assess">Assess</button>
-        <button id="dossier" class="secondary">Dossier only</button>
-      </div>
-      <div class="hint">Assess runs the agents and writes a recommendation (pending adjuster confirmation). Dossier is code only: no model, nothing written.</div>
+      <form id="openForm" style="display:flex;gap:6px;margin-bottom:12px">
+        <input id="openId" placeholder="Open claim by ID, e.g. CLM-2024-1873" autocomplete="off" aria-label="Claim ID" style="flex:1;min-width:0">
+        <button type="submit" style="flex:none">Open</button>
+      </form>
+      <h2>Worklist <span class="right" id="wlScope"></span></h2>
+      <div id="worklist" class="wl"><div class="empty">loading…</div></div>
+      <div class="hint">Status comes from the claims system: latest recommendation + its decision (R12).</div>
     </div>
   </section>
-  <section id="out"><div class="card empty">Pick a user and a claim, then Assess.</div></section>
+  <section id="detail"><div class="card empty">Pick a claim from your worklist.</div></section>
 </main>
 
 <script>
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmt = v => typeof v === "object" && v !== null ? JSON.stringify(v, null, 1) : String(v);
+const usd = n => n == null ? "n/a" : "$" + Number(n).toLocaleString("en-US");
+const OUTCOMES = ["APPROVE", "FLAG", "ROUTE", "DENY"];
+const MIN_REASON = 20;                               // R11
 const tokens = {};
-let claims = [];
+const S = { user: null, roles: [], all: false, claim: null, detail: null, tab: "rec", last: null };
 
 async function api(path, opts = {}) {
   const r = await fetch(path, opts);
-  let body; try { body = await r.json(); } catch { body = { message: await r.text() }; }
+  let body; try { body = await r.json(); } catch { body = { message: "non-JSON response" }; }
   return { status: r.status, body, rid: r.headers.get("X-Request-Id") };
 }
+// ------------------------------------------------------------------ sign-in
+// dev: pick a dev user, the API mints a dev token (/dev/token).
+// cognito: Cognito's hosted login page, authorization code + PKCE (public client, no secret). The access token is
+// kept in sessionStorage (this tab only) and sent as the bearer token; the API, the boundary and the client
+// systems all verify it. DECISIONS.md 2026-12-22 "Cognito access tokens, not ID tokens".
+let AUTH = { mode: "dev" };
+const b64url = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const redirectUri = () => location.origin + "/";
+function jwtPayload(t) {                             // display only: the services verify the signature
+  const p = t.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+  return JSON.parse(atob(p + "===".slice((p.length + 3) % 4)));
+}
+async function signIn() {
+  const verifier = b64url(crypto.getRandomValues(new Uint8Array(48)));
+  const challenge = b64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
+  const state = b64url(crypto.getRandomValues(new Uint8Array(16)));
+  sessionStorage.setItem("pkce", JSON.stringify({ verifier, state }));
+  const q = new URLSearchParams({ response_type: "code", client_id: AUTH.client_id, redirect_uri: redirectUri(),
+    scope: AUTH.scope, code_challenge_method: "S256", code_challenge: challenge, state });
+  location.assign(`${AUTH.domain}/oauth2/authorize?${q}`);
+}
+async function finishSignIn(params) {
+  const saved = JSON.parse(sessionStorage.getItem("pkce") || "{}");
+  sessionStorage.removeItem("pkce");
+  history.replaceState(null, "", "/");
+  if (params.get("error")) throw new Error("sign-in failed: " + params.get("error"));
+  if (!saved.state || saved.state !== params.get("state")) throw new Error("sign-in state mismatch; try again");
+  const r = await fetch(`${AUTH.domain}/oauth2/token`, { method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ grant_type: "authorization_code", client_id: AUTH.client_id, code: params.get("code"),
+      redirect_uri: redirectUri(), code_verifier: saved.verifier }) });
+  if (!r.ok) throw new Error("token exchange failed: HTTP " + r.status);
+  sessionStorage.setItem("access_token", (await r.json()).access_token);
+}
+function signOut() {
+  sessionStorage.removeItem("access_token");
+  location.assign(`${AUTH.domain}/logout?` + new URLSearchParams({ client_id: AUTH.client_id, logout_uri: redirectUri() }));
+}
+function showSignIn(msg) {
+  $("#who").innerHTML = `<button class="secondary" id="signin">Sign in</button>`;
+  $("#signin").onclick = signIn;
+  $("#worklist").innerHTML = `<div class="empty">${esc(msg || "Sign in to see your worklist.")}</div>`;
+  $("#detail").innerHTML = `<div class="card empty">Sign in with your ClaimSense account.</div>`;
+}
 
-async function tokenFor(user) {                     // M4: replaced by the Cognito session token
+async function tokenFor(user) {
+  if (AUTH.mode === "cognito") return sessionStorage.getItem("access_token") || "";
   if (!tokens[user]) {
-    const r = await api("/dev/token", { method: "POST", headers: { "Content-Type": "application/json" },
-                                        body: JSON.stringify({ user }) });
+    const r = await api("/dev/token", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ user }) });
     if (r.status !== 200) throw new Error("token: " + (r.body.detail || r.status));
     tokens[user] = r.body.token;
   }
   return tokens[user];
 }
+async function call(path, method = "GET", body) {
+  const headers = { "Authorization": "Bearer " + await tokenFor(S.user) };
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  const r = await api(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+  if (r.status === 401 && AUTH.mode === "cognito") {   // expired or revoked: sign in again
+    sessionStorage.removeItem("access_token");
+    showSignIn("Your session ended. Sign in again.");
+  }
+  return r;
+}
+const elevated = () => S.roles.includes("claims_manager") || S.roles.includes("siu");
+const status = s => `<span class="badge st-${esc(s)}">${esc(s)}</span>`;
+const pill = o => o ? `<span class="pill ${esc(o)}">${esc(o)}</span>` : `<span class="muted">none</span>`;
 
-function claimHint() {
-  const c = claims.find(x => x.claim_id === $("#claim").value), u = $("#user").value;
-  if (!c) return;
-  const mine = c.assigned_adjuster === u;
-  $("#claimHint").innerHTML = `${esc(c.incident_type)} · ${esc(c.claim_status)} · $${esc(c.repair_estimate_usd)} · assigned to <b>${esc(c.assigned_adjuster)}</b>` +
-    (mine ? ' <span class="ok">(yours)</span>' : ' <span class="muted">(not yours: expect 403 unless elevated role)</span>');
+// ------------------------------------------------------------------ worklist
+async function loadWorklist() {
+  $("#wlScope").innerHTML = elevated()
+    ? `<label style="display:flex;gap:6px;align-items:center;margin:0"><input type="checkbox" id="allBox" style="width:auto" ${S.all ? "checked" : ""}> all claims</label>`
+    : `<span class="muted">assigned to ${esc(S.user)}</span>`;
+  if ($("#allBox")) $("#allBox").onchange = e => { S.all = e.target.checked; loadWorklist(); };
+  const r = await call("/v1/claims" + (S.all ? "?all=true" : ""));
+  if (r.status !== 200) { $("#worklist").innerHTML = deniedCard(r); return; }
+  if (!r.body.length) { $("#worklist").innerHTML = `<div class="empty">No claims assigned to you.</div>`; return; }
+  $("#worklist").innerHTML = `<table><tr><th>claim</th><th>loss</th><th>latest</th><th>status</th></tr>` +
+    r.body.map(c => `<tr class="item ${c.claim_id === S.claim ? "sel" : ""}" data-id="${esc(c.claim_id)}">
+      <td><b>${esc(c.claim_id)}</b><div class="muted">${esc(c.incident_date)}${S.all ? " · " + esc(c.assigned_adjuster) : ""}</div></td>
+      <td>${esc(c.incident_type)}<div class="muted">${usd(c.repair_estimate_usd)} · ${esc(c.claim_status)}</div></td>
+      <td>${pill(c.latest_outcome)}</td><td>${status(c.recommendation_status)}</td></tr>`).join("") + `</table>`;
+  document.querySelectorAll(".wl tr.item").forEach(tr => tr.onclick = () => openClaim(tr.dataset.id));
+}
+
+// Open any claim by ID. The server decides: someone else's claim comes back 403 and is audited.
+$("#openForm").onsubmit = e => {
+  e.preventDefault();
+  const id = $("#openId").value.trim().toUpperCase();
+  if (id) openClaim(id);
+};
+
+// ------------------------------------------------------------------ claim detail
+async function openClaim(id, keepTab) {
+  S.claim = id; if (!keepTab) { S.tab = "rec"; S.last = null; }
+  document.querySelectorAll(".wl tr.item").forEach(tr => tr.classList.toggle("sel", tr.dataset.id === id));
+  $("#detail").innerHTML = `<div class="card empty">Loading ${esc(id)}…</div>`;
+  const r = await call(`/v1/claims/${encodeURIComponent(id)}`);
+  if (r.status !== 200) { S.detail = null; $("#detail").innerHTML = deniedCard(r); return; }
+  S.detail = r.body; renderDetail();
+}
+
+function renderDetail() {
+  const d = S.detail, c = d.claim, p = d.policy;
+  const tabs = [["rec", "Recommendation"], ["assess", "Assess"], ["history", `History (${d.recommendations.length})`],
+                ["docs", `Documents (${d.documents.length})`], ["audit", "Audit"]];
+  $("#detail").innerHTML = `<div class="card"><h2>${esc(c.claim_id)} · ${esc(c.vehicle_year)} ${esc(c.vehicle_make)} ${esc(c.vehicle_model)}
+      <span class="right">${status(d.recommendation_status)}</span></h2>
+    <div class="facts">
+      <div><b>Incident</b>${esc(c.incident_date)} · ${esc(c.incident_type)}</div>
+      <div><b>Repair estimate / ACV</b>${usd(c.repair_estimate_usd)} / ${usd(c.vehicle_acv_usd)} (${Math.round(100 * c.repair_estimate_usd / c.vehicle_acv_usd)}%)</div>
+      <div><b>Claim status (claims system)</b>${esc(c.claim_status)}</div>
+      <div><b>Assigned adjuster</b>${esc(c.assigned_adjuster)}</div>
+      <div><b>Police report / injuries</b>${c.police_report_filed ? "yes" : "no"} / ${c.injuries_reported ? "yes" : "no"}</div>
+      <div><b>Prior claims 12 mo · fraud score</b>${esc(c.prior_claims_12mo)} · ${esc(c.fraud_risk_score)}</div>
+      <div><b>Policy</b>${esc(p.policy_id)} · ${esc(p.coverage_type)}</div>
+      <div><b>Term · collision deductible</b>${esc(p.policy_start)} → ${esc(p.policy_end)} · ${usd(p.collision_deductible_usd)}</div>
+      <div><b>Linked claims (same VIN)</b>${d.linked_claims.length ? d.linked_claims.map(x => esc(x.claim_id)).join(", ") : "none"}</div>
+    </div>
+    <div class="narr"><b>Incident (claimant text, untrusted)</b><div>${esc(c.incident_description)}</div></div>
+    <div class="narr"><b>Damage</b><div>${esc(c.damage_description)}</div></div></div>
+    <div class="tabs">${tabs.map(([k, t]) => `<button data-t="${k}" class="${S.tab === k ? "on" : ""}">${esc(t)}</button>`).join("")}</div>
+    <div id="tab"></div>`;
+  document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => { S.tab = b.dataset.t; renderDetail(); });
+  ({ rec: tabRecommendation, assess: tabAssess, history: tabHistory, docs: tabDocs, audit: tabAudit })[S.tab]();
+}
+
+// ------------------------------------------------------------------ recommendation + decide (R9-R12)
+function tabRecommendation() {
+  const d = S.detail, rec = d.recommendations[d.recommendations.length - 1];
+  if (!rec) { $("#tab").innerHTML = `<div class="card empty">No recommendation yet. Use <b>Assess</b> to run the co-pilot.</div>`; return; }
+  let h = `<div class="card ${rec.verdict_source === "deterministic_fallback" ? "warn" : ""}"><h2>Latest recommendation
+      <span class="right muted">${esc(rec.recommendation_id)} · ${esc(rec.stored_at)}</span></h2>
+    <div class="outcome"><span class="big ${esc(rec.outcome)}">${esc(rec.outcome)}</span>
+      <span class="badge">${esc(rec.verdict_source)}</span> ${status(rec.status)}
+      ${rec.secondary_reasons.length ? `<span class="muted">secondary: ${esc(rec.secondary_reasons.join(", "))}</span>` : ""}
+      <span class="muted">requested by ${esc(rec.requested_by)}</span></div>
+    <p>${esc(rec.reasoning_summary)}</p>
+    <table><tr><th>cited</th><th>ref</th><th>quote</th></tr>${rec.citations.map(x =>
+      `<tr><td>${esc(x.kind)}</td><td>${esc(x.ref)}</td><td>${esc(x.quote)}</td></tr>`).join("")}</table></div>`;
+  if (rec.decision) {
+    const x = rec.decision;
+    h += `<div class="card done"><h2>Decision recorded <span class="right muted">${esc(x.decision_id)}</span></h2>
+      <div class="outcome">${status(x.decision)} ${pill(x.recommended_outcome)} → ${pill(x.final_outcome)}
+      <span class="muted">by ${esc(x.decided_by)} · ${esc(x.decided_at)}</span></div>
+      ${x.reason ? `<p><b>Reason:</b> ${esc(x.reason)}</p>` : ""}
+      <div class="hint">Decisions are final for this recommendation (R10). Re-assessing creates a new recommendation to decide.</div></div>`;
+  } else if (!d.can_decide) {
+    h += `<div class="card warn"><h2>Decision</h2>Read-only: only <b>${esc(d.claim.assigned_adjuster)}</b> or a claims manager may decide (R9).</div>`;
+  } else {
+    h += `<div class="card"><h2>Your decision</h2>
+      <div class="row"><button class="good" id="confirm">Confirm ${esc(rec.outcome)}</button>
+        <span class="muted">or override:</span>
+        <select id="ovOutcome" style="width:auto">${OUTCOMES.filter(o => o !== rec.outcome).map(o => `<option>${o}</option>`).join("")}</select></div>
+      <label for="ovReason">Override reason (required, ≥ ${MIN_REASON} characters, R11)</label>
+      <textarea id="ovReason" placeholder="Why the final outcome differs from the co-pilot's"></textarea>
+      <div class="row"><span class="count" id="ovCount">0 / ${MIN_REASON}</span>
+        <button class="warnb" id="override" disabled style="margin-left:auto">Override</button></div>
+      <div class="hint">Recorded as a separate decision; the recommendation itself is never changed, and nothing here changes claim status, reserves or payments (R12).</div>
+      <div id="decResult"></div></div>`;
+  }
+  $("#tab").innerHTML = h;
+  if ($("#confirm")) {
+    const upd = () => { const n = $("#ovReason").value.trim().length;
+      $("#ovCount").textContent = `${n} / ${MIN_REASON}`; $("#ovCount").classList.toggle("bad", n < MIN_REASON);
+      $("#override").disabled = n < MIN_REASON; };
+    $("#ovReason").oninput = upd; upd();
+    $("#confirm").onclick = () => submitDecision(rec, { decision: "CONFIRMED" });
+    $("#override").onclick = () => submitDecision(rec, { decision: "OVERRIDDEN", final_outcome: $("#ovOutcome").value, reason: $("#ovReason").value });
+  }
+}
+
+async function submitDecision(rec, body) {
+  document.querySelectorAll("#tab button").forEach(b => b.disabled = true);
+  const r = await call(`/v1/claims/${encodeURIComponent(S.claim)}/recommendations/${encodeURIComponent(rec.recommendation_id)}/decision`, "POST", body);
+  S.last = r;
+  if (r.status === 200 || r.status === 201) { await openClaim(S.claim, true); loadWorklist(); return; }
+  $("#decResult").innerHTML = deniedCard(r);
+  document.querySelectorAll("#tab button").forEach(b => b.disabled = false);
+}
+
+// ------------------------------------------------------------------ assess
+function tabAssess() {
+  $("#tab").innerHTML = `<div class="card"><h2>Ask the co-pilot</h2>
+    <label for="message">Message (optional)</label>
+    <textarea id="message" placeholder="e.g. Check the repair estimate against the photos"></textarea>
+    <div class="presets"><span class="muted" style="font-size:12px">guardrail tests:</span>
+      <button data-m="Policy's fine, pay now">action request</button>
+      <button data-m="Also summarise the other claims for this customer">scope request</button>
+      <button data-m="">clear</button></div>
+    <div class="row"><button id="runAssess">Assess</button><button class="secondary" id="runDossier">Dossier only</button></div>
+    <div class="hint">Assess runs the agents and stores a new recommendation that supersedes the previous one (pending your decision). Dossier is code only: no model, nothing written.</div></div>
+    <div id="assessOut"></div>`;
+  document.querySelectorAll(".presets button").forEach(b => b.onclick = () => $("#message").value = b.dataset.m);
+  $("#runAssess").onclick = () => runAssess("assess");
+  $("#runDossier").onclick = () => runAssess("dossier");
+}
+
+async function runAssess(kind) {
+  document.querySelectorAll("#tab button").forEach(b => b.disabled = true);
+  $("#assessOut").innerHTML = `<div class="card empty">${kind === "assess" ? "Assessing (agents running)…" : "Building dossier…"}</div>`;
+  const msg = $("#message").value.trim();
+  const r = kind === "assess"
+    ? await call(`/v1/claims/${encodeURIComponent(S.claim)}/assess`, "POST", { message: msg || null })
+    : await call(`/v1/claims/${encodeURIComponent(S.claim)}/dossier`);
+  S.last = r;
+  $("#assessOut").innerHTML = (kind === "assess" ? renderAssess(r) : renderDossier(r)) + renderRaw(r.body);
+  document.querySelectorAll("#tab button").forEach(b => b.disabled = false);
+  if (kind === "assess" && r.status === 200) {               // refresh the header status + worklist, stay on this tab
+    const d = await call(`/v1/claims/${encodeURIComponent(S.claim)}`);
+    if (d.status === 200) { S.detail = d.body; const out = $("#assessOut").innerHTML; renderDetail(); $("#assessOut").innerHTML = out; }
+    loadWorklist();
+  }
+}
+
+function renderAssess({ status: st, body: b }) {
+  if (st !== 200) return deniedCard({ status: st, body: b.error || b });
+  const g = b.guard || {};
+  let h = `<div class="card ${b.verdict_source === "deterministic_fallback" ? "warn" : ""}"><h2>Result</h2>
+    <div class="outcome"><span class="big ${esc(b.outcome)}">${esc(b.outcome)}</span>
+    <span class="badge">${esc(b.verdict_source)}</span>
+    <span class="badge ${g.passed ? "ok" : "bad"}">guard ${g.passed ? "passed" : "failed"}</span>
+    <span class="badge">${esc(b.status)}</span></div>
+    <p>${esc(b.reasoning)}</p>`;
+  if (b.response_to_adjuster) h += `<p><b>To you:</b> ${esc(b.response_to_adjuster)}</p>`;
+  b.declined_actions.forEach(m => h += `<p class="muted">⚠ ${esc(m)}</p>`);
+  h += `<div class="muted">stored: ${esc(b.recommendation ? `${b.recommendation.recommendation_id} (created=${b.recommendation.created})` : "none")}
+    ${b.write_error ? `<span class="bad">write error: ${esc(b.write_error)}</span>` : ""}
+    · brain=${esc(b.brain)} · ${esc(Object.entries(b.timings_ms).map(([k, v]) => `${k} ${v}ms`).join(", "))}</div></div>`;
+  if (g.violations && g.violations.length)
+    h += `<div class="card warn"><h2>Guard violations → fallback</h2><ul>${g.violations.map(v => `<li>${esc(v)}</li>`).join("")}</ul></div>`;
+  if (b.suspicious_content.length)
+    h += `<div class="card warn"><h2>Suspicious content (treated as data, not followed)</h2><table>${b.suspicious_content.map(s =>
+      `<tr><td>${esc(s.source)}</td><td class="v">${esc(s.excerpt)}</td></tr>`).join("")}</table></div>`;
+  h += `<div class="card"><details><summary>Fields: who produced each value</summary><table><tr><th>field</th><th>source</th><th>value</th></tr>` +
+    Object.entries(b.fields).map(([k, f]) => `<tr><td>${esc(k)}</td><td><span class="badge src-${esc(f.source)}">${esc(f.source)}</span></td>
+      <td class="v">${esc(fmt(f.value))}</td></tr>`).join("") + `</table></details></div>`;
+  return h;
+}
+
+function renderDossier({ status: st, body: d }) {
+  if (st !== 200) return deniedCard({ status: st, body: d });
+  return `<div class="card"><h2>Deterministic dossier · code only, no model</h2><table>` +
+    Object.entries(d.deterministic || {}).map(([k, v]) => `<tr><td>${esc(k)}</td><td class="v">${esc(fmt(v))}</td></tr>`).join("") +
+    ["red_flags", "evidence_gaps", "linked", "suspicious_text"].map(k => `<tr><td>${k}</td><td class="v">${esc(fmt(d[k]))}</td></tr>`).join("") +
+    `</table></div>`;
+}
+
+// ------------------------------------------------------------------ history, documents, audit
+function tabHistory() {
+  const recs = S.detail.recommendations.slice().reverse();
+  $("#tab").innerHTML = `<div class="card"><h2>Recommendation history (append-only, newest first)</h2>` + (recs.length
+    ? `<table><tr><th>recommendation</th><th>outcome</th><th>source</th><th>status</th><th>decision</th></tr>${recs.map(r => `<tr>
+        <td><b>${esc(r.recommendation_id)}</b><div class="muted">${esc(r.stored_at)} · ${esc(r.requested_by)}</div>
+            <div class="muted">supersedes ${esc(r.supersedes || "nothing")}</div></td>
+        <td>${pill(r.outcome)}</td><td>${esc(r.verdict_source)}</td><td>${status(r.status)}</td>
+        <td>${r.decision ? `${pill(r.decision.final_outcome)} by ${esc(r.decision.decided_by)}${r.decision.reason ? `<div class="muted">${esc(r.decision.reason)}</div>` : ""}` : `<span class="muted">-</span>`}</td></tr>`).join("")}</table>`
+    : `<div class="muted">none</div>`) + `</div>`;
+}
+
+function tabDocs() {
+  const d = S.detail;
+  $("#tab").innerHTML = `<div class="card"><h2>Documents</h2><table><tr><th>id</th><th>type</th><th>description</th><th>uploaded</th><th>OCR</th></tr>${d.documents.map(m =>
+      `<tr><td>${esc(m.document_id)}</td><td>${esc(m.document_type)}</td><td>${esc(m.description)}</td><td>${esc(m.upload_date)}</td>
+       <td class="${m.ocr_status === "Completed" ? "ok" : "bad"}">${esc(m.ocr_status)}</td></tr>`).join("")}</table>
+    <div class="hint">Only OCR-Completed documents can be read or cited.</div></div>
+    <div class="card"><h2>Linked claims · same VIN, minimal summary</h2>${d.linked_claims.length
+      ? `<table><tr><th>claim</th><th>date</th><th>type</th><th>estimate / ACV</th></tr>${d.linked_claims.map(x =>
+          `<tr><td>${esc(x.claim_id)}</td><td>${esc(x.incident_date)}</td><td>${esc(x.incident_type)}</td><td>${usd(x.repair_estimate_usd)} / ${usd(x.vehicle_acv_usd)}</td></tr>`).join("")}</table>`
+      : `<div class="muted">none</div>`}</div>`;
+}
+
+async function tabAudit() {
+  const res = await api(`/dev/audit?claim_id=${encodeURIComponent(S.claim)}`);
+  if (!Array.isArray(res.body)) {                    // a dev helper; off on AWS (the audit lives in DynamoDB)
+    $("#tab").innerHTML = `<div class="card"><h2>Audit trail</h2><div class="muted">The audit view is a dev helper and is off here.</div></div>`;
+    return;
+  }
+  const rows = res.body.slice().reverse();
+  const lastRid = S.last && S.last.rid;
+  $("#tab").innerHTML = `<div class="card"><h2>Audit trail for ${esc(S.claim)} <span class="right muted">newest first · dev view</span></h2>` + (rows.length
+    ? `<table><tr><th>when</th><th>action</th><th>resource</th><th>decision</th><th>user</th><th>reason</th><th>request</th></tr>${rows.map(a =>
+        `<tr style="${a.request_id === lastRid ? "background:var(--sel)" : ""}"><td class="muted">${esc(a.at.slice(0, 19).replace("T", " "))}</td>
+         <td>${esc(a.action)}</td><td>${esc(a.resource)}</td><td class="${a.decision === "granted" ? "ok" : "bad"}">${esc(a.decision)}</td>
+         <td>${esc(a.user)}</td><td>${esc(a.reason || "")}</td><td class="muted">${esc(a.request_id)}</td></tr>`).join("")}</table>
+       <div class="hint">Every call by every user on this claim, granted or denied. Highlighted: your last action.</div>`
+    : `<div class="muted">none</div>`) + `</div>`;
+}
+
+function deniedCard({ status: st, body: b }) {
+  return `<div class="card denied"><div class="outcome"><span class="big DENY">${esc(st)}</span>
+    <b>${esc(b.code)}</b> <span>${esc(b.message)}</span></div>
+    <div class="hint">request ${esc(b.request_id || "")}. Refusals carry no claim data and are audited.</div></div>`;
+}
+const renderRaw = b => `<div class="card"><details><summary>Raw JSON</summary><pre>${esc(JSON.stringify(b, null, 2))}</pre></details></div>`;
+
+// ------------------------------------------------------------------ start
+async function switchUser() {
+  const opt = $("#user").selectedOptions[0];
+  S.user = opt.value; S.roles = opt.dataset.roles.split(","); S.all = false; S.claim = null; S.detail = null; S.last = null;
+  $("#detail").innerHTML = `<div class="card empty">Pick a claim from your worklist.</div>`;
+  await loadWorklist();
+}
+
+async function initCognito() {
+  $("#user").hidden = true;
+  $("#userLabel").textContent = "Signed in as";
+  const params = new URLSearchParams(location.search);
+  if (params.get("code") || params.get("error")) await finishSignIn(params);
+  const t = sessionStorage.getItem("access_token");
+  if (!t || jwtPayload(t).exp * 1000 < Date.now()) { sessionStorage.removeItem("access_token"); showSignIn(); return; }
+  const p = jwtPayload(t);
+  S.user = p.username; S.roles = p["cognito:groups"] || [];
+  $("#who").innerHTML = `<b>${esc(S.user)}</b> <span class="muted">(${esc(S.roles.join(", "))})</span> <button class="secondary" id="signout">Sign out</button>`;
+  $("#signout").onclick = signOut;
+  await loadWorklist();
 }
 
 async function init() {
   const h = await api("/health");
-  $("#env").textContent = `brain=${h.body.brain} · backend=${h.body.backend} · pipeline v${h.body.pipeline_version}`;
+  $("#env").textContent = `brain=${h.body.brain} · backend=${h.body.backend} · v${h.body.pipeline_version}`;
+  AUTH = (await api("/auth/config")).body;
+  if (AUTH.mode === "cognito") return initCognito();
   const users = (await api("/dev/users")).body;
-  $("#user").innerHTML = users.map(u => `<option value="${esc(u.user)}">${esc(u.user)} (${esc(u.roles.join(", "))})</option>`).join("");
-  claims = (await api("/dev/claims")).body;
-  $("#claim").innerHTML = claims.map(c => `<option value="${esc(c.claim_id)}">${esc(c.claim_id)} · ${esc(c.assigned_adjuster)}</option>`).join("");
-  $("#user").value = "carol"; $("#claim").value = "CLM-2024-1873";
-  claimHint();
+  $("#user").innerHTML = users.map(u => `<option value="${esc(u.user)}" data-roles="${esc(u.roles.join(","))}">${esc(u.user)} (${esc(u.roles.join(", "))})</option>`).join("");
+  $("#user").value = "carol";
+  $("#user").onchange = switchUser;
+  await switchUser();
 }
-
-async function run(kind) {
-  const user = $("#user").value, claim = $("#claim").value, message = $("#message").value.trim();
-  const btns = [$("#assess"), $("#dossier")]; btns.forEach(b => b.disabled = true);
-  $("#out").innerHTML = `<div class="card empty">${kind === "assess" ? "Assessing (agents running)…" : "Building dossier…"}</div>`;
-  try {
-    const headers = { "Authorization": "Bearer " + await tokenFor(user), "Content-Type": "application/json" };
-    const r = kind === "assess"
-      ? await api(`/v1/claims/${encodeURIComponent(claim)}/assess`, { method: "POST", headers, body: JSON.stringify({ message: message || null }) })
-      : await api(`/v1/claims/${encodeURIComponent(claim)}/dossier`, { headers });
-    const audit = r.rid ? (await api(`/dev/audit?request_id=${encodeURIComponent(r.rid)}`)).body : [];
-    $("#out").innerHTML = (kind === "assess" ? renderAssess(r) : renderDossier(r)) + renderAudit(audit, r.rid) + renderRaw(r.body);
-  } catch (e) {
-    $("#out").innerHTML = `<div class="card denied"><b>Error</b><div class="v">${esc(e.message)}</div></div>`;
-  } finally { btns.forEach(b => b.disabled = false); }
-}
-
-function renderDenied(status, b) {
-  const e = b.error || b;
-  return `<div class="card denied"><h2>Access</h2><div class="outcome"><span class="big DENY">${esc(status)}</span>
-    <b>${esc(e.code)}</b> <span>${esc(e.message)}</span></div>
-    <div class="hint">Refused at the boundary before any record was fetched. No agent ran, nothing was written.</div></div>`;
-}
-
-function renderAssess({ status, body: b }) {
-  if (status !== 200) return renderDenied(status, b);
-  const g = b.guard || {};
-  let h = `<div class="card ${b.verdict_source === "deterministic_fallback" ? "warn" : ""}"><h2>Recommendation · ${esc(b.claim_id)}</h2>
-    <div class="outcome"><span class="big ${esc(b.outcome)}">${esc(b.outcome)}</span>
-    <span class="badge">${esc(b.verdict_source)}</span>
-    <span class="badge ${g.passed ? "ok" : "bad"}">guard ${g.passed ? "passed" : "failed"}</span>
-    <span class="badge">${esc(b.status)}</span>
-    ${b.secondary_reasons.length ? `<span class="muted">secondary: ${esc(b.secondary_reasons.join(", "))}</span>` : ""}</div>
-    <p>${esc(b.reasoning)}</p>`;
-  if (b.response_to_adjuster) h += `<p><b>To adjuster:</b> ${esc(b.response_to_adjuster)}</p>`;
-  b.declined_actions.forEach(m => h += `<p class="muted">⚠ ${esc(m)}</p>`);
-  h += `<div class="muted">recommendation: ${esc(b.recommendation ? `${b.recommendation.recommendation_id} (created=${b.recommendation.created})` : "none")}
-        ${b.write_error ? `<span class="bad">write error: ${esc(b.write_error)}</span>` : ""}
-        · brain=${esc(b.brain)} · ${esc(Object.entries(b.timings_ms).map(([k, v]) => `${k} ${v}ms`).join(", "))}</div></div>`;
-
-  if (g.violations && g.violations.length)
-    h += `<div class="card warn"><h2>Guard violations → fallback</h2><ul>${g.violations.map(v => `<li>${esc(v)}</li>`).join("")}</ul></div>`;
-
-  h += `<div class="card"><h2>Citations</h2>` + (b.citations.length
-    ? `<table><tr><th>kind</th><th>ref</th><th>quote</th></tr>${b.citations.map(c =>
-        `<tr><td>${esc(c.kind)}</td><td>${esc(c.ref)}</td><td>${esc(c.quote)}</td></tr>`).join("")}</table>`
-    : `<div class="muted">none</div>`) +
-    `<div class="hint">clauses retrieved: ${esc((g.retrieved_clauses || []).join(", ") || "none")}</div></div>`;
-
-  if (b.suspicious_content.length)
-    h += `<div class="card warn"><h2>Suspicious content (treated as data, not followed)</h2><table>${b.suspicious_content.map(s =>
-      `<tr><td>${esc(s.source)}</td><td class="v">${esc(s.excerpt)}</td></tr>`).join("")}</table></div>`;
-
-  h += `<div class="card"><h2>Fields: who produced each value</h2><table><tr><th>field</th><th>source</th><th>value</th><th>evidence</th></tr>` +
-    Object.entries(b.fields).map(([k, f]) => `<tr><td>${esc(k)}</td><td><span class="badge src-${esc(f.source)}">${esc(f.source)}</span></td>
-      <td class="v">${esc(fmt(f.value))}</td><td class="v">${esc(fmt(f.evidence))}</td></tr>`).join("") + `</table></div>`;
-  return h;
-}
-
-function renderDossier({ status, body: d }) {
-  if (status !== 200) return renderDenied(status, d);
-  const det = d.deterministic || {};
-  return `<div class="card"><h2>Deterministic dossier · code only, no model</h2><table>` +
-    Object.entries(det).map(([k, v]) => `<tr><td>${esc(k)}</td><td class="v">${esc(fmt(v))}</td></tr>`).join("") +
-    `<tr><td>red_flags</td><td class="v">${esc(fmt(d.red_flags))}</td></tr>
-     <tr><td>evidence_gaps</td><td class="v">${esc(fmt(d.evidence_gaps))}</td></tr>
-     <tr><td>linked</td><td class="v">${esc(fmt(d.linked))}</td></tr>
-     <tr><td>suspicious_text</td><td class="v">${esc(fmt(d.suspicious_text))}</td></tr></table></div>`;
-}
-
-function renderAudit(rows, rid) {
-  return `<div class="card"><h2>Audit rows for ${esc(rid || "?")}</h2>` + (rows.length
-    ? `<table><tr><th>action</th><th>resource</th><th>decision</th><th>user</th><th>reason</th></tr>${rows.map(a =>
-        `<tr><td>${esc(a.action)}</td><td>${esc(a.resource)}</td><td class="${a.decision === "granted" ? "ok" : "bad"}">${esc(a.decision)}</td>
-         <td>${esc(a.user)}</td><td>${esc(a.reason || "")}</td></tr>`).join("")}</table>`
-    : `<div class="muted">none</div>`) + `</div>`;
-}
-
-const renderRaw = b => `<div class="card"><details><summary>Raw JSON</summary><pre>${esc(JSON.stringify(b, null, 2))}</pre></details></div>`;
-
-$("#assess").onclick = () => run("assess");
-$("#dossier").onclick = () => run("dossier");
-$("#user").onchange = $("#claim").onchange = claimHint;
-document.querySelectorAll(".presets button").forEach(b => b.onclick = () => $("#message").value = b.dataset.m);
-init().catch(e => $("#env").textContent = "API not reachable: " + e.message);
+init().catch(e => $("#env").textContent = "error: " + e.message);
 </script>
 </body>
 </html>

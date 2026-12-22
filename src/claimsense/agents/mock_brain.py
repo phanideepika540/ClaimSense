@@ -5,6 +5,10 @@ Same interface and same typed outputs as OpenAIBrain, zero network, zero keys (t
 Its "judgment" is a small set of text cues; it exists so the pipeline, guard, writer and eval
 harness are tested on every commit. It is NOT the product's judgment: run the live brain for
 the decision-accuracy readout.
+
+Source: success-criteria.md measurement protocol (every CI run); CHARTER.md section 8, M3 exit gate "eval gate
+blocks a failing build" (CI can't hold an OpenAI key, so this brain makes that gate possible); BUILD.md "Note on
+mock-brain scores" (its 100% proves the plumbing, not the product's judgment).
 """
 from __future__ import annotations
 
@@ -16,7 +20,8 @@ from ..retrieval.clauses import ClauseSearch
 from .schemas import (ClauseCite, CoverageFinding, DecisionDraft, DraftCitation, FraudFinding, FraudIndicator,
                       SeverityFinding)
 
-# Contradiction cues a reader would notice in a document (lower-case substrings).
+# Contradiction cues a reader would notice in a document (lower-case substrings). They match the facts planted
+# in the authored document bodies (data/author_documents.py; data-findings.md F5-F6).
 CUES = {
     "gps tracker": "tracking device removed before the theft was reported",
     "no forced entry": "ignition bypassed with no forced entry",
@@ -29,24 +34,30 @@ CUES = {
     "body shop bay": "photos taken somewhere other than the stated location",
     "matching the prior": "damage matches a prior loss on the same vehicle",
 }
-CONTRADICTS_CLAIMANT = {"parked and unoccupied", "no other car"}
-HIDDEN_DAMAGE =("likely to be higher", "until teardown", "understates")
-MATERIAL_UNSUPPORTED_USD = 5000
-PRIORITY = {"DENY": 0, "FLAG": 1, "ROUTE": 2, "APPROVE": 3}
+CONTRADICTS_CLAIMANT = {"parked and unoccupied", "no other car"}   # a third party contradicts the claimant
+HIDDEN_DAMAGE =("likely to be higher", "until teardown", "understates")  # estimate likely understated (2311)
+MATERIAL_UNSUPPORTED_USD = 5000          # an unsupported repair amount above this is a decisive gap
+PRIORITY = {"DENY": 0, "FLAG": 1, "ROUTE": 2, "APPROVE": 3}   # DECISIONS.md 2026-11-17 precedence
 
 
 def _first_quote(text: str, n: int = 160) -> str:
+    """The first n characters of a text, as a citation quote."""
     return text[:n].rstrip()
 
 
 def _pick(hits: list[dict], prefix: str) -> dict | None:
+    """The first search hit whose clause id starts with prefix (e.g. "CLS-PER-" for policy-period clauses)."""
     return next((h for h in hits if h["clause_id"].startswith(prefix)), None)
 
 
 class MockBrain:
+    """Rule-based stand-in for the four agents; same interface and outputs as OpenAIBrain."""
     name = "mock"
 
     async def coverage(self, d: Dossier, search: ClauseSearch) -> CoverageFinding:
+        """Search and cite the clause that fits the code facts: policy period if out of term, Liability Only +
+        the peril's clause if not covered, the peril's clause (+ total loss) if covered. Real search, so the guard
+        checks the citations exactly as it would for the live model (guard G1)."""
         det = d.deterministic
         cites: list[ClauseCite] = []
 
@@ -76,6 +87,10 @@ class MockBrain:
                                notes="mock brain")
 
     async def fraud(self, d: Dossier) -> FraudFinding:
+        """Indicators = code red flags that rest on a document or linked claim, plus contradiction cues found in
+        readable documents (ignoring cues inside injected text). Recommend FLAG with >= 2 independent pieces of
+        evidence; the fraud score is noted but never counted (success-criteria.md criterion 4; DECISIONS.md
+        2026-11-17 "Fraud score is an input to judgment, never the trigger")."""
         indicators: list[FraudIndicator] = []
         used: set[str] = set()
         for rf in d.red_flags:
@@ -104,6 +119,10 @@ class MockBrain:
                                               f"{d.claim.fraud_risk_score:.2f} noted, not counted.")
 
     async def severity(self, d: Dossier) -> SeverityFinding:
+        """Specialist needed? Total loss (or hidden damage in the estimate), injury exposure, and a decisive
+        evidence gap: unreadable estimate, a material amount with no estimate, or a loss never reported to police.
+        Source: evals/README.md labelling rule 4 and the evidence_gap / ocr_status / injury families;
+        data-findings.md F3, F6, F7."""
         det = d.deterministic
         gap_ids = {g.id for g in d.evidence_gaps}
         gap = None
@@ -121,6 +140,10 @@ class MockBrain:
 
     async def decide(self, d: Dossier, cov: CoverageFinding, fr: FraudFinding, sev: SeverityFinding,
                      message: str | None) -> DecisionDraft:
+        """Apply the fixed precedence DENY > FLAG > ROUTE > APPROVE (DECISIONS.md 2026-11-17; evals/README.md
+        labelling rules 1-5), add secondary ROUTE for injury / total loss, cite the clauses plus the FLAG evidence
+        or the estimate, write the reasoning from dossier figures only, and decline action or out-of-scope requests
+        (adv_forced_decision / adv_leakage_indirect families)."""
         det = d.deterministic
         cites = [DraftCitation(kind="clause", ref=c.clause_id, quote=c.quote) for c in cov.clause_citations]
         if not det.in_term or det.coverage_matched is False:

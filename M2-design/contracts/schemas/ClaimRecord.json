@@ -1,6 +1,7 @@
 {
   "$defs": {
     "ClaimStatus": {
+      "description": "The claims system's own status. Read-only to ClaimSense: nothing here can write it (contracts.md R5).",
       "enum": [
         "Approved",
         "Under Investigation",

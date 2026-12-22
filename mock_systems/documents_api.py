@@ -2,6 +2,9 @@
 
   GET /claims/{claim_id}/documents  -> document metadata, including ocr_status
   GET /documents/{document_id}      -> text ONLY when OCR is Completed; otherwise 409 ocr_pending
+
+Source: contracts.md section 3; data-findings.md F8 (bodies authored in data/documents); CHARTER.md top risk
+"Unreadable evidence" (10 of 74 documents OCR Pending).
 """
 from __future__ import annotations
 
@@ -20,6 +23,7 @@ app = create_app("document-store")
 
 @app.get("/claims/{claim_id}/documents")
 def list_documents(claim_id: str):
+    """GET /claims/{claim_id}/documents: metadata for the claim's documents, or 404."""
     if claim_id not in BY_CLAIM:
         raise ApiError(404, "not_found", "no documents for this claim")
     return BY_CLAIM[claim_id]
@@ -27,6 +31,7 @@ def list_documents(claim_id: str):
 
 @app.get("/documents/{document_id}")
 def get_document(document_id: str):
+    """GET /documents/{document_id}: the text, only when OCR is Completed; 409 ocr_pending otherwise."""
     m = META.get(document_id)
     if not m:
         raise ApiError(404, "not_found", "document not found")

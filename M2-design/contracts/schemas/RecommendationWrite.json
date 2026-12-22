@@ -2,6 +2,7 @@
   "$defs": {
     "Citation": {
       "additionalProperties": false,
+      "description": "One citation stored with a recommendation (problem-statement.md \"Judgment isn't recorded\": now it is).",
       "properties": {
         "kind": {
           "enum": [
