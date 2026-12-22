@@ -1,8 +1,9 @@
-"""Dev identity tokens (HS256) - a stand-in for Cognito until M4.
+"""Dev identity tokens (HS256), used when CLAIMSENSE_AUTH=dev (CI, evals, local runs).
 
 The co-pilot calls the client systems AS the requesting user: the user's token is forwarded on
-every call (no standing service account). In M4 the token is the user's Cognito JWT (RS256,
-verified against the user pool's JWKS) and this module is deleted.
+every call (no standing service account). With CLAIMSENSE_AUTH=cognito the token is the user's
+Cognito access token instead (RS256, checked against the pool's JWKS in tokens.py), and these dev
+tokens are refused (DECISIONS.md 2026-12-22).
 
 Source: contracts.md "Caller identity" (calls are made as the requesting user, no standing service account);
 architecture.md flows 1-3 (Cognito JWT, auth on every route, the boundary re-checks the token).
