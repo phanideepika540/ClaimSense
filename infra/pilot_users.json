@@ -1,5 +1,5 @@
 {
-  "_comment": "Synthetic pilot users and their one Cognito group each. Must match claimsense.access.identity.DEV_DIRECTORY (tests/test_infra_users.py checks). No passwords here: set them after deploy with admin-set-user-password.",
+  "_comment": "Synthetic pilot users and their one Cognito group each. Must match claimsense.access.identity.DEV_DIRECTORY (tests/test_infra_users.py checks). No passwords here: the stack generates one per user into Secrets Manager (claimsense/pilot-users/<user>).",
   "users": {
     "alice": "adjuster",
     "bob": "adjuster",

@@ -83,17 +83,20 @@ One verifier (`access/tokens.py`) is used by the API, the boundary service and t
 In cognito mode the console redirects to the hosted login (auth code + PKCE) and keeps the access token in `sessionStorage`. Users map as `username` → user and Cognito groups `adjuster` / `claims_manager` / `siu` → roles. Why access tokens: DECISIONS.md 2026-12-22.
 
 #### Create the user pool (`infra/`, AWS CDK in Python)
-Stack `ClaimSenseAuth` (us-east-1): user pool (admin-created users only, MFA off, 12+ character passwords), hosted login domain, public console client (auth code + PKCE, plus password sign-in for the two-user test), groups adjuster / claims_manager / siu, and the 7 users from `infra/pilot_users.json`. No passwords in code. Template tests: `cd infra; python -m pytest tests -q` (no AWS needed).
+Stack `ClaimSenseAuth` (us-east-1): user pool (admin-created users only, MFA off, 12+ character passwords), hosted login domain, public console client (auth code + PKCE, plus password sign-in for the two-user test), groups adjuster / claims_manager / siu, and the 7 users from `infra/pilot_users.json`. No passwords in code or template: each user gets a random password generated into Secrets Manager (`claimsense/pilot-users/<user>`), and a small inline Lambda sets it in Cognito during deploy, so the deployer needs no Cognito admin rights. Template tests: `cd infra; python -m pytest tests -q` (no AWS needed).
 
 In AWS CloudShell (already signed in; check the region is us-east-1):
 ```bash
 git clone https://github.com/phanideepika540/ClaimSense.git && cd ClaimSense/infra
 python3 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt
-npm install -g aws-cdk
+# CloudShell already has the cdk CLI (npm install -g fails there: no permission, and isn't needed).
+# Its home folder is group/other-writable, so the CDK library's cache refuses to run there: turn the cache off.
+export JSII_RUNTIME_PACKAGE_CACHE=disabled
 cdk bootstrap                      # once per account + region
 cdk deploy ClaimSenseAuth          # prints CognitoUserPoolId, CognitoClientId, CognitoDomain
-bash set_passwords.sh              # asks for each user's password (hidden); or: bash set_passwords.sh carol alice
+aws secretsmanager get-secret-value --secret-id claimsense/pilot-users/carol --query SecretString --output text
 ```
+(Or Secrets Manager console → `claimsense/pilot-users/carol` → Retrieve secret value.) After `cdk destroy`, Secrets Manager keeps the names reserved for 7–30 days; to redeploy sooner, run `aws secretsmanager delete-secret --secret-id claimsense/pilot-users/<user> --force-delete-without-recovery` for each user.
 Copy the outputs into `.env` (`COGNITO_USER_POOL_ID`, `COGNITO_CLIENT_ID`, `COGNITO_DOMAIN`) and set `CLAIMSENSE_AUTH=cognito`. **Open the console at http://localhost:8000/**, not 127.0.0.1: Cognito allows plain http only for `localhost`, and it is the only return address registered. More return addresses (the ALB URL later): `cdk deploy -c callback_urls="http://localhost:8000/,https://<alb>/"`. Remove everything: `cdk destroy ClaimSenseAuth`.
 
 Two-user test in cognito mode: the app client needs `ALLOW_USER_PASSWORD_AUTH`, and the passwords go in your local `.env` only, never in the repo:
@@ -127,7 +130,7 @@ All routes need `Authorization: Bearer <JWT>` (401; dev or Cognito, the same ver
 | `src/claimsense/api/` | FastAPI service (`server.py`) + adjuster console (`static/index.html`); decisions in `src/claimsense/decisions.py` | code |
 | `data/` | fixture CSVs, 64 authored document bodies (`author_documents.py`), 31-clause corpus | data |
 | `evals/run_eval.py` | golden-set runner + gate | |
-| `infra/` | AWS CDK (Python): `ClaimSenseAuth` Cognito stack, `pilot_users.json`, `set_passwords.sh`; template tests in `infra/tests` | infra |
+| `infra/` | AWS CDK (Python): `ClaimSenseAuth` Cognito stack, `pilot_users.json`, `set_passwords_fn.py` (sets passwords from Secrets Manager); tests in `infra/tests` | infra |
 | `scripts/validate_fixtures.py` | checks every fixture row against the contracts; regenerates `M2-design/contracts/schemas/` | |
 
 ## What is a placeholder until M4

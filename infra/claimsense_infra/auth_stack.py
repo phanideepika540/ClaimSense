@@ -10,19 +10,30 @@ Choices made here:
   - MFA off for the synthetic pilot; turn on before production (DECISIONS.md "Revisit when").
   - Public app client (no secret): the console is a browser page, so it uses auth code + PKCE.
     USER_PASSWORD_AUTH is also on, for scripts/two_user_test.py only.
-  - No passwords in code. After deploy, set each one with admin-set-user-password (BUILD.md).
+  - No passwords in code or in the template. Each user gets a random password generated into Secrets Manager
+    (claimsense/pilot-users/<user>); a small inline Lambda (set_passwords_fn.py) sets it in Cognito during
+    deploy. The deployer needs no Cognito admin rights (the lab user has none), only secret read to look one up.
   - RemovalPolicy.DESTROY: a lab account; the pool holds only synthetic users.
 """
 from __future__ import annotations
 
 import json
+import string
 from pathlib import Path
 
-from aws_cdk import Aws, CfnOutput, Duration, RemovalPolicy, Stack
+from aws_cdk import Aws, CfnOutput, CustomResource, Duration, RemovalPolicy, Stack
 from aws_cdk import aws_cognito as cognito
+from aws_cdk import aws_iam as iam
+from aws_cdk import aws_lambda as lambda_
+from aws_cdk import aws_secretsmanager as secretsmanager
 from constructs import Construct
 
 USERS_FILE = Path(__file__).resolve().parent.parent / "pilot_users.json"
+SETTER_CODE = Path(__file__).resolve().parent / "set_passwords_fn.py"
+SECRET_PREFIX = "claimsense/pilot-users/"
+# Cognito needs a symbol; keep only ones that are safe unquoted in .env files and shells.
+PASSWORD_SYMBOLS = "-_.+"
+EXCLUDED_CHARS = "".join(c for c in string.punctuation if c not in PASSWORD_SYMBOLS)
 GROUPS = {
     "adjuster": "May view and decide claims assigned to them",
     "claims_manager": "May view any claim and decide on any claim",
@@ -90,6 +101,18 @@ class AuthStack(Stack):
             for name, desc in GROUPS.items()
         }
 
+        setter = lambda_.Function(
+            self, "SetPasswordsFn",
+            runtime=lambda_.Runtime.PYTHON_3_13,
+            handler="index.handler",
+            code=lambda_.Code.from_inline(SETTER_CODE.read_text(encoding="utf-8")),
+            timeout=Duration.seconds(60),
+            description="Sets ClaimSense pilot users' Cognito passwords from Secrets Manager (never logs them)",
+        )
+        setter.add_to_role_policy(iam.PolicyStatement(
+            actions=["cognito-idp:AdminSetUserPassword"], resources=[pool.user_pool_arn]))
+
+        users, entries = [], []
         for username, group in pilot_users().items():
             if group not in groups:
                 raise ValueError(f"{username}: unknown group {group!r}")
@@ -97,16 +120,39 @@ class AuthStack(Stack):
                 self, f"User-{username}",
                 user_pool_id=pool.user_pool_id,
                 username=username,
-                message_action="SUPPRESS",      # no invitation email; the password is set by an admin
+                message_action="SUPPRESS",      # no invitation email; the password comes from the secret
             )
             link = cognito.CfnUserPoolUserToGroupAttachment(
                 self, f"Member-{username}",
                 user_pool_id=pool.user_pool_id, username=username, group_name=group,
             )
             link.node.add_dependency(user, groups[group])
+            secret = secretsmanager.Secret(
+                self, f"Password-{username}",
+                secret_name=SECRET_PREFIX + username,
+                description=f"Cognito password for ClaimSense pilot user {username} (synthetic)",
+                generate_secret_string=secretsmanager.SecretStringGenerator(
+                    password_length=24, require_each_included_type=True,
+                    exclude_characters=EXCLUDED_CHARS, include_space=False),
+                removal_policy=RemovalPolicy.DESTROY,
+            )
+            secret.grant_read(setter)
+            users.append(user)
+            entries.append({"Username": username, "SecretArn": secret.secret_arn})
+
+        passwords = CustomResource(
+            self, "PilotPasswords",
+            service_token=setter.function_arn,
+            resource_type="Custom::PilotPasswords",
+            properties={"UserPoolId": pool.user_pool_id, "Users": entries},
+        )
+        passwords.node.add_dependency(*users)
 
         # Copy these into .env (BUILD.md "Sign-in: dev tokens or Cognito").
         CfnOutput(self, "CognitoRegion", value=Aws.REGION)
         CfnOutput(self, "CognitoUserPoolId", value=pool.user_pool_id)
         CfnOutput(self, "CognitoClientId", value=client.user_pool_client_id)
         CfnOutput(self, "CognitoDomain", value=domain.base_url())
+        CfnOutput(self, "PasswordSecrets", value=SECRET_PREFIX + "<user>",
+                  description="aws secretsmanager get-secret-value --secret-id claimsense/pilot-users/carol "
+                              "--query SecretString --output text")
