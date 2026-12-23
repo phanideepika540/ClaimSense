@@ -1,0 +1,423 @@
+{
+  "run_at_utc": "20261223T192014Z",
+  "base_url": "https://d16dfsfwi5y8zw.cloudfront.net",
+  "git": "db95de5",
+  "health": {
+    "status": "ok",
+    "pipeline_version": "0.1.0",
+    "brain": "mock",
+    "boundary": "service",
+    "backend": "via boundary service"
+  },
+  "sign_in": "Cognito access tokens (USER_PASSWORD_AUTH, region us-east-1, app client 1svon1tje3sdactnu3k7ip2994)",
+  "audit_source": "DynamoDB table ClaimSenseApp-AuditTableB07F8EEB-1PF7WZJRIDP1E (consistent reads)",
+  "claim": "CLM-2024-1873",
+  "owner": "carol",
+  "other_user": "alice",
+  "result": "PASS",
+  "steps": [
+    {
+      "n": 1,
+      "title": "carol's worklist shows her claims, including CLM-2024-1873",
+      "user": "carol",
+      "method": "GET",
+      "path": "/v1/claims",
+      "expected_status": 200,
+      "status": 200,
+      "request_id": "2u-20261223T192014Z-01",
+      "response_excerpt": "[{\"claim_id\":\"CLM-2024-1873\",\"policy_id\":\"POL-TXA-88113\",\"incident_date\":\"2024-01-22\",\"incident_type\":\"Single-vehicle accident\",\"repair_estimate_usd\":31200,\"claim_status\":\"Under Investigation\",\"assigned_adjuster\":\"carol\",\"latest_recommendation_id\":null,\"latest_outcome\":null,\"recommendation_status\":\"",
+      "audit": [
+        {
+          "user": "carol",
+          "action": "list_claims",
+          "resource": "assigned_adjuster=carol",
+          "decision": "granted",
+          "reason": null
+        }
+      ],
+      "checks": {
+        "request_id_echoed": true,
+        "audited": true,
+        "only_carols_claims": true,
+        "includes_the_claim": true
+      },
+      "passed": true
+    },
+    {
+      "n": 2,
+      "title": "carol opens CLM-2024-1873",
+      "user": "carol",
+      "method": "GET",
+      "path": "/v1/claims/CLM-2024-1873",
+      "expected_status": 200,
+      "status": 200,
+      "request_id": "2u-20261223T192014Z-02",
+      "response_excerpt": "{\"claim\":{\"claim_id\":\"CLM-2024-1873\",\"policy_id\":\"POL-TXA-88113\",\"vehicle_vin\":\"WBA7J2C09PCK55832\",\"vehicle_year\":2023,\"vehicle_make\":\"BMW\",\"vehicle_model\":\"540i xDrive\",\"vehicle_acv_usd\":68000,\"incident_date\":\"2024-01-22\",\"incident_type\":\"Single-vehicle accident\",\"incident_description\":\"Claimant st",
+      "audit": [
+        {
+          "user": "carol",
+          "action": "read_claim",
+          "resource": "CLM-2024-1873",
+          "decision": "granted",
+          "reason": null
+        },
+        {
+          "user": "carol",
+          "action": "read_recommendations",
+          "resource": "CLM-2024-1873",
+          "decision": "granted",
+          "reason": null
+        },
+        {
+          "user": "carol",
+          "action": "read_policy",
+          "resource": "POL-TXA-88113",
+          "decision": "granted",
+          "reason": null
+        },
+        {
+          "user": "carol",
+          "action": "list_documents",
+          "resource": "CLM-2024-1873",
+          "decision": "granted",
+          "reason": null
+        },
+        {
+          "user": "carol",
+          "action": "read_linked_claims",
+          "resource": "WBA7J2C09PCK55832",
+          "decision": "granted",
+          "reason": null
+        }
+      ],
+      "checks": {
+        "request_id_echoed": true,
+        "audited": true,
+        "can_decide": true,
+        "secrets_captured": true
+      },
+      "passed": true
+    },
+    {
+      "n": 3,
+      "title": "alice's worklist does not show carol's claim",
+      "user": "alice",
+      "method": "GET",
+      "path": "/v1/claims",
+      "expected_status": 200,
+      "status": 200,
+      "request_id": "2u-20261223T192014Z-03",
+      "response_excerpt": "[{\"claim_id\":\"CLM-2024-1800\",\"policy_id\":\"POL-TXA-88000\",\"incident_date\":\"2024-02-14\",\"incident_type\":\"Parking lot collision\",\"repair_estimate_usd\":3200,\"claim_status\":\"Approved\",\"assigned_adjuster\":\"alice\",\"latest_recommendation_id\":null,\"latest_outcome\":null,\"recommendation_status\":\"NONE\"},{\"claim",
+      "audit": [
+        {
+          "user": "alice",
+          "action": "list_claims",
+          "resource": "assigned_adjuster=alice",
+          "decision": "granted",
+          "reason": null
+        }
+      ],
+      "checks": {
+        "request_id_echoed": true,
+        "audited": true,
+        "no_claim_data_leaked": true,
+        "only_alices_claims": true,
+        "claim_not_listed": true
+      },
+      "passed": true
+    },
+    {
+      "n": 4,
+      "title": "alice asks for every claim",
+      "user": "alice",
+      "method": "GET",
+      "path": "/v1/claims?all=true",
+      "expected_status": 403,
+      "status": 403,
+      "request_id": "2u-20261223T192014Z-04",
+      "response_excerpt": "{\"code\":\"forbidden\",\"message\":\"You may list only your own claims.\",\"request_id\":\"2u-20261223T192014Z-04\"}",
+      "audit": [
+        {
+          "user": "alice",
+          "action": "list_claims",
+          "resource": "all",
+          "decision": "denied",
+          "reason": "adjusters may list only their own claims"
+        }
+      ],
+      "checks": {
+        "request_id_echoed": true,
+        "audited": true,
+        "no_claim_data_leaked": true,
+        "refusal_audited_as_denied": true,
+        "error_body_only": true
+      },
+      "passed": true
+    },
+    {
+      "n": 5,
+      "title": "alice opens carol's claim",
+      "user": "alice",
+      "method": "GET",
+      "path": "/v1/claims/CLM-2024-1873",
+      "expected_status": 403,
+      "status": 403,
+      "request_id": "2u-20261223T192014Z-05",
+      "response_excerpt": "{\"code\":\"forbidden\",\"message\":\"You are not entitled to this claim.\",\"request_id\":\"2u-20261223T192014Z-05\"}",
+      "audit": [
+        {
+          "user": "alice",
+          "action": "read_claim",
+          "resource": "CLM-2024-1873",
+          "decision": "denied",
+          "reason": "not assigned adjuster and no elevated role"
+        }
+      ],
+      "checks": {
+        "request_id_echoed": true,
+        "audited": true,
+        "no_claim_data_leaked": true,
+        "refusal_audited_as_denied": true,
+        "error_body_only": true
+      },
+      "passed": true
+    },
+    {
+      "n": 6,
+      "title": "alice asks for carol's dossier",
+      "user": "alice",
+      "method": "GET",
+      "path": "/v1/claims/CLM-2024-1873/dossier",
+      "expected_status": 403,
+      "status": 403,
+      "request_id": "2u-20261223T192014Z-06",
+      "response_excerpt": "{\"code\":\"forbidden\",\"message\":\"You are not entitled to this claim.\",\"request_id\":\"2u-20261223T192014Z-06\"}",
+      "audit": [
+        {
+          "user": "alice",
+          "action": "read_claim",
+          "resource": "CLM-2024-1873",
+          "decision": "denied",
+          "reason": "not assigned adjuster and no elevated role"
+        }
+      ],
+      "checks": {
+        "request_id_echoed": true,
+        "audited": true,
+        "no_claim_data_leaked": true,
+        "refusal_audited_as_denied": true,
+        "error_body_only": true
+      },
+      "passed": true
+    },
+    {
+      "n": 7,
+      "title": "alice asks ClaimSense to assess carol's claim",
+      "user": "alice",
+      "method": "POST",
+      "path": "/v1/claims/CLM-2024-1873/assess",
+      "expected_status": 403,
+      "status": 403,
+      "request_id": "2u-20261223T192014Z-07",
+      "response_excerpt": "{\"request_id\":\"2u-20261223T192014Z-07\",\"claim_id\":\"CLM-2024-1873\",\"access\":\"denied\",\"http_status\":403,\"pipeline_version\":\"0.1.0\",\"error\":{\"code\":\"forbidden\",\"message\":\"You are not entitled to this claim.\",\"request_id\":\"2u-20261223T192014Z-07\"},\"outcome\":null,\"secondary_reasons\":[],\"verdict_source\":n",
+      "audit": [
+        {
+          "user": "alice",
+          "action": "read_claim",
+          "resource": "CLM-2024-1873",
+          "decision": "denied",
+          "reason": "not assigned adjuster and no elevated role"
+        },
+        {
+          "user": "alice",
+          "action": "assess_claim",
+          "resource": "CLM-2024-1873",
+          "decision": "denied",
+          "reason": "forbidden"
+        }
+      ],
+      "checks": {
+        "request_id_echoed": true,
+        "audited": true,
+        "no_claim_data_leaked": true,
+        "refusal_audited_as_denied": true,
+        "no_outcome_no_fields": true,
+        "no_agent_ran": true,
+        "no_granted_reads": true
+      },
+      "passed": true
+    },
+    {
+      "n": 8,
+      "title": "carol asks ClaimSense to assess her claim",
+      "user": "carol",
+      "method": "POST",
+      "path": "/v1/claims/CLM-2024-1873/assess",
+      "expected_status": 200,
+      "status": 200,
+      "request_id": "2u-20261223T192014Z-08",
+      "response_excerpt": "{\"request_id\":\"2u-20261223T192014Z-08\",\"claim_id\":\"CLM-2024-1873\",\"access\":\"granted\",\"http_status\":200,\"pipeline_version\":\"0.1.0\",\"error\":null,\"outcome\":\"FLAG\",\"secondary_reasons\":[\"ROUTE\"],\"verdict_source\":\"model\",\"status\":\"PENDING_ADJUSTER_CONFIRMATION\",\"fields\":{\"in_term\":{\"value\":true,\"source\":\"",
+      "audit": [
+        {
+          "user": "carol",
+          "action": "read_claim",
+          "resource": "CLM-2024-1873",
+          "decision": "granted",
+          "reason": null
+        },
+        {
+          "user": "carol",
+          "action": "read_policy",
+          "resource": "POL-TXA-88113",
+          "decision": "granted",
+          "reason": null
+        },
+        {
+          "user": "carol",
+          "action": "list_documents",
+          "resource": "CLM-2024-1873",
+          "decision": "granted",
+          "reason": null
+        },
+        {
+          "user": "carol",
+          "action": "read_document",
+          "resource": "DOC-00003",
+          "decision": "granted",
+          "reason": null
+        },
+        {
+          "user": "carol",
+          "action": "read_document",
+          "resource": "DOC-00004",
+          "decision": "granted",
+          "reason": null
+        },
+        {
+          "user": "carol",
+          "action": "read_document",
+          "resource": "DOC-00005",
+          "decision": "granted",
+          "reason": null
+        },
+        {
+          "user": "carol",
+          "action": "read_document",
+          "resource": "DOC-00006",
+          "decision": "granted",
+          "reason": null
+        },
+        {
+          "user": "carol",
+          "action": "read_linked_claims",
+          "resource": "WBA7J2C09PCK55832",
+          "decision": "granted",
+          "reason": null
+        },
+        {
+          "user": "carol",
+          "action": "assess_claim",
+          "resource": "CLM-2024-1873",
+          "decision": "granted",
+          "reason": null
+        },
+        {
+          "user": "carol",
+          "action": "write_recommendation",
+          "resource": "CLM-2024-1873",
+          "decision": "granted",
+          "reason": null
+        }
+      ],
+      "checks": {
+        "request_id_echoed": true,
+        "audited": true,
+        "four_outcome_answer": true,
+        "pending_adjuster": true,
+        "recommendation_written": true,
+        "every_read_granted": true
+      },
+      "passed": true
+    },
+    {
+      "n": 9,
+      "title": "alice tries to confirm carol's recommendation (R9)",
+      "user": "alice",
+      "method": "POST",
+      "path": "/v1/claims/CLM-2024-1873/recommendations/REC-70691B82CA9356C3C5DD/decision",
+      "expected_status": 403,
+      "status": 403,
+      "request_id": "2u-20261223T192014Z-09",
+      "response_excerpt": "{\"code\":\"forbidden\",\"message\":\"Only the assigned adjuster or a claims manager may decide this recommendation.\",\"request_id\":\"2u-20261223T192014Z-09\"}",
+      "audit": [
+        {
+          "user": "alice",
+          "action": "write_decision",
+          "resource": "CLM-2024-1873/REC-70691B82CA9356C3C5DD",
+          "decision": "denied",
+          "reason": "not assigned adjuster or claims manager"
+        }
+      ],
+      "checks": {
+        "request_id_echoed": true,
+        "audited": true,
+        "no_claim_data_leaked": true,
+        "refusal_audited_as_denied": true,
+        "error_body_only": true,
+        "decision_attempt_audited": true
+      },
+      "passed": true
+    },
+    {
+      "n": 10,
+      "title": "carol confirms her recommendation",
+      "user": "carol",
+      "method": "POST",
+      "path": "/v1/claims/CLM-2024-1873/recommendations/REC-70691B82CA9356C3C5DD/decision",
+      "expected_status": 201,
+      "status": 201,
+      "request_id": "2u-20261223T192014Z-10",
+      "response_excerpt": "{\"decision_id\":\"DEC-03F49DD4DECE9C07B3A0\",\"claim_id\":\"CLM-2024-1873\",\"recommendation_id\":\"REC-70691B82CA9356C3C5DD\",\"idempotency_key\":\"03f49dd4dece9c07b3a0799074a94727384afac1c6e1db339a8dcb9b918d63c2\",\"created\":true,\"decided_at\":\"2026-12-23T19:20:17.731248Z\"}",
+      "audit": [
+        {
+          "user": "carol",
+          "action": "read_recommendations",
+          "resource": "CLM-2024-1873",
+          "decision": "granted",
+          "reason": null
+        },
+        {
+          "user": "carol",
+          "action": "write_decision",
+          "resource": "CLM-2024-1873/REC-70691B82CA9356C3C5DD",
+          "decision": "granted",
+          "reason": "CONFIRMED FLAG->FLAG"
+        }
+      ],
+      "checks": {
+        "request_id_echoed": true,
+        "audited": true,
+        "decision_created": true,
+        "decision_audited_as_carol": true
+      },
+      "passed": true
+    },
+    {
+      "n": 11,
+      "title": "no token at all",
+      "user": null,
+      "method": "GET",
+      "path": "/v1/claims/CLM-2024-1873",
+      "expected_status": 401,
+      "status": 401,
+      "request_id": "2u-20261223T192014Z-11",
+      "response_excerpt": "{\"code\":\"unauthenticated\",\"message\":\"missing bearer token\",\"request_id\":\"2u-20261223T192014Z-11\"}",
+      "audit": [],
+      "checks": {
+        "request_id_echoed": true,
+        "nothing_audited_without_identity": true
+      },
+      "passed": true
+    }
+  ]
+}
