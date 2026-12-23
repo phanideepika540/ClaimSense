@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from .access.audit import AuditSink
+from .access.audit import AuditSink, DynamoAuditSink
 from .access.boundary import DataAccessBoundary
 from .access.remote_boundary import RemoteBoundary
 from .agents import Brain, get_brain
@@ -34,7 +34,10 @@ def build_boundary(persist: bool = True) -> DataAccessBoundary:
         systems = HttpClientSystems(SETTINGS.claims_api_url, SETTINGS.policy_api_url, SETTINGS.documents_api_url)
     else:
         raise ValueError(f"unknown backend {SETTINGS.backend!r}")
-    audit = AuditSink(path=SETTINGS.runtime_dir / "audit.jsonl" if persist else None)
+    if SETTINGS.audit_table and persist:
+        audit = DynamoAuditSink(SETTINGS.audit_table)       # AWS: the boundary's task role may only put + query
+    else:
+        audit = AuditSink(path=SETTINGS.runtime_dir / "audit.jsonl" if persist else None)
     return DataAccessBoundary(systems, audit)
 
 

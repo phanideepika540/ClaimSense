@@ -8,10 +8,15 @@ audit rows written under that request's X-Request-Id. It fails (exit 1) if any e
   python scripts/two_user_test.py                       # default http://127.0.0.1:8000
   python scripts/two_user_test.py --base-url http://...  --no-evidence
 
+On AWS (run in CloudShell, which is already signed in; needs `pip install --user requests boto3`):
+  python3 scripts/two_user_test.py --base-url https://<distribution>.cloudfront.net --audit-table <AuditTableName>
+
 Evidence: M4-integration-access/evidence/two-user-test-<UTC time>.md (readable) and .json (full transcript).
 Tokens: from /dev/token in dev mode, or from Cognito (USER_PASSWORD_AUTH, access token) when the API's
-/auth/config says cognito; then set TWO_USER_PASSWORD_CAROL and TWO_USER_PASSWORD_ALICE. Audit: /dev/audit
-(CLAIMSENSE_DEV_ENDPOINTS=true); on AWS the audit lives in DynamoDB, so `_audit` is the function to swap.
+/auth/config says cognito. Passwords: TWO_USER_PASSWORD_CAROL / _ALICE (.env or shell), else Secrets Manager
+claimsense/pilot-users/<user> when boto3 and AWS credentials are available.
+Audit: /dev/audit locally (CLAIMSENSE_DEV_ENDPOINTS=true). On AWS dev endpoints are off and the rows are read
+straight from the DynamoDB audit table (--audit-table), the way an auditor would, with consistent reads.
 
 Where this comes from (traceability):
   - CHARTER.md section 8, M4 exit gate: "Two-user test recorded; every call audited".
@@ -68,8 +73,10 @@ class Step:
 class TwoUserTest:
     """Runs the steps against `base` and collects them."""
 
-    def __init__(self, base: str):
+    def __init__(self, base: str, audit_table: str | None = None):
         self.base = base.rstrip("/")
+        self.audit_table = audit_table
+        self.audit_source = f"DynamoDB table {audit_table} (consistent reads)" if audit_table else "/dev/audit"
         self.stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
         self.steps: list[Step] = []
         self.sign_in = ""                       # how the tokens were obtained, for the evidence header
@@ -89,10 +96,7 @@ class TwoUserTest:
             return r.json()["token"]
         self.sign_in = (f"Cognito access tokens (USER_PASSWORD_AUTH, region {cfg['region']}, "
                         f"app client {cfg['client_id']})")
-        var = f"TWO_USER_PASSWORD_{user.upper()}"
-        password = os.environ.get(var)
-        if not password:
-            raise SystemExit(f"Cognito mode: set {var} to {user}'s password (in .env or the shell)")
+        password = self._password(user, cfg["region"])
         r = requests.post(f"https://cognito-idp.{cfg['region']}.amazonaws.com/", timeout=15,
                           headers={"Content-Type": "application/x-amz-json-1.1",
                                    "X-Amz-Target": "AWSCognitoIdentityProviderService.InitiateAuth"},
@@ -106,11 +110,42 @@ class TwoUserTest:
                              "set a permanent password first")
         return result["AccessToken"]
 
+    @staticmethod
+    def _password(user: str, region: str) -> str:
+        """TWO_USER_PASSWORD_<USER> if set; else the pilot secret in Secrets Manager (CloudShell). Never printed."""
+        var = f"TWO_USER_PASSWORD_{user.upper()}"
+        if os.environ.get(var):
+            return os.environ[var]
+        try:
+            import boto3
+            return boto3.client("secretsmanager", region_name=region).get_secret_value(
+                SecretId=f"claimsense/pilot-users/{user}")["SecretString"]
+        except Exception as e:
+            raise SystemExit(f"Cognito mode: set {var} (in .env or the shell), or run where the secret "
+                             f"claimsense/pilot-users/{user} is readable ({type(e).__name__})")
+
     def _audit(self, request_id: str) -> list[dict]:
-        """The audit rows written under one request ID (dev helper; DynamoDB audit_log on AWS)."""
+        """The audit rows written under one request ID: /dev/audit locally, the DynamoDB table on AWS."""
+        if self.audit_table:
+            return self._dynamo_rows(request_id)
         r = requests.get(f"{self.base}/dev/audit", params={"request_id": request_id}, timeout=10)
         r.raise_for_status()
         return r.json()
+
+    def _dynamo_rows(self, request_id: str) -> list[dict]:
+        """Query the audit table by request_id (write order = sort key), consistent read, every page."""
+        import boto3
+        if not hasattr(self, "_table"):
+            self._table = boto3.resource("dynamodb").Table(self.audit_table)
+        items, start = [], None
+        while True:
+            page = self._table.query(KeyConditionExpression="request_id = :r", ConsistentRead=True,
+                                     ExpressionAttributeValues={":r": request_id},
+                                     **({"ExclusiveStartKey": start} if start else {}))
+            items += page.get("Items", [])
+            start = page.get("LastEvaluatedKey")
+            if not start:
+                return [{**i, "reason": i.get("reason")} for i in items]
 
     # ---------------------------------------------------------------- one request
     def call(self, title: str, user: str | None, method: str, path: str, expected: int, body: dict | None = None,
@@ -219,12 +254,14 @@ def write_evidence(t: TwoUserTest, health: dict, ok: bool, out_dir: Path = EVIDE
     stem = out_dir / f"two-user-test-{t.stamp}"
     meta = {"run_at_utc": t.stamp, "base_url": t.base, "git": _git(), "health": health,
             "sign_in": getattr(t, "sign_in", "") or "unknown",
+            "audit_source": getattr(t, "audit_source", "/dev/audit"),
             "claim": CLAIM, "owner": OWNER, "other_user": OTHER, "result": "PASS" if ok else "FAIL"}
     stem.with_suffix(".json").write_text(json.dumps({**meta, "steps": [asdict(s) | {"passed": s.passed}
                                                                        for s in t.steps]}, indent=2), encoding="utf-8")
     lines = [f"# M4 two-user test: {meta['result']}", "",
              f"- Run at (UTC): {t.stamp}", f"- API: {t.base} (brain `{health.get('brain')}`, backend "
              f"`{health.get('backend')}`, pipeline {health.get('pipeline_version')})", f"- Sign-in: {meta['sign_in']}",
+             f"- Audit read from: {meta['audit_source']}",
              f"- Code: {meta['git']}",
              f"- Claim {CLAIM}: assigned to **{OWNER}**; **{OTHER}** is another adjuster", "",
              "Exit gate: CHARTER.md section 8, M4 \"Two-user test recorded; every call audited\".", "",
@@ -248,6 +285,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--base-url", default="http://127.0.0.1:8000")
     ap.add_argument("--no-evidence", action="store_true", help="print only; don't write evidence files")
+    ap.add_argument("--audit-table", help="AWS: read audit rows from this DynamoDB table instead of /dev/audit")
     args = ap.parse_args()
     try:
         health = requests.get(args.base_url.rstrip("/") + "/health", timeout=5).json()
@@ -255,7 +293,7 @@ def main() -> int:
         print(f"API not reachable at {args.base_url} ({type(e).__name__}). Start it: docker compose up --build -d")
         return 2
     started = time.time()
-    t = TwoUserTest(args.base_url)
+    t = TwoUserTest(args.base_url, audit_table=args.audit_table)
     ok = t.run()
     for s in t.steps:
         bad = [k for k, v in s.checks.items() if not v]

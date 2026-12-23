@@ -65,6 +65,7 @@ class Settings:
     cognito_client_id: str = os.environ.get("COGNITO_CLIENT_ID", "")
     cognito_domain: str = os.environ.get("COGNITO_DOMAIN", "")          # hosted login, https://<prefix>.auth.<region>.amazoncognito.com
     runtime_dir: Path = ROOT / os.environ.get("CLAIMSENSE_RUNTIME_DIR", ".runtime")
+    audit_table: str = os.environ.get("CLAIMSENSE_AUDIT_TABLE", "")   # set on AWS: DynamoDB audit, else JSONL file
     fixture_dir: Path = DATA / "fixtures"
     documents_dir: Path = DATA / "documents"
     clauses_path: Path = DATA / "clauses.jsonl"

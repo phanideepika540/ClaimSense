@@ -58,6 +58,36 @@ def test_two_user_scenario_passes(base, tmp_path):
     assert "M4 two-user test: PASS" in md.read_text(encoding="utf-8") and js.exists()
 
 
+class _PagedTable:
+    """Fake DynamoDB table: two pages, and it records that reads were consistent."""
+    def __init__(self):
+        self.calls = []
+
+    def query(self, **kw):
+        self.calls.append(kw)
+        row = {"request_id": "r1", "user": "alice", "action": "read_claim", "resource": "CLM-2024-1873",
+               "decision": "denied"}
+        if "ExclusiveStartKey" not in kw:
+            return {"Items": [row | {"sk": "a"}], "LastEvaluatedKey": {"k": 1}}
+        return {"Items": [row | {"sk": "b", "reason": "forbidden"}]}
+
+
+def test_aws_audit_is_read_from_dynamodb_consistently(base, tmp_path):
+    """--audit-table: rows come from DynamoDB (all pages, consistent reads), and the evidence says so."""
+    t = two_user_test.TwoUserTest(base, audit_table="claimsense-audit")
+    t._table = table = _PagedTable()
+    rows = t._audit("r1")
+    assert [r["sk"] for r in rows] == ["a", "b"] and rows[0]["reason"] is None
+    assert all(c["ConsistentRead"] for c in table.calls) and len(table.calls) == 2
+    md, _ = two_user_test.write_evidence(t, {}, True, tmp_path)
+    assert "Audit read from: DynamoDB table claimsense-audit" in md.read_text(encoding="utf-8")
+
+
+def test_password_comes_from_env_first(monkeypatch):
+    monkeypatch.setenv("TWO_USER_PASSWORD_CAROL", "from-env")
+    assert two_user_test.TwoUserTest._password("carol", "us-east-1") == "from-env"
+
+
 def test_scenario_detects_a_leak(base, monkeypatch):
     """The checks can fail: if the API stopped refusing alice, the scenario would report it."""
     t = two_user_test.TwoUserTest(base)

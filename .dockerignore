@@ -6,9 +6,16 @@
 **/*.pyc
 *.egg-info/
 .pytest_cache/
-evals/reports/
+evals/
+tests/
 .git/
 .github/
+.claude/
+
+# Infrastructure code, its virtualenv and CDK output (cdk.out holds a copy of this folder: never recurse).
+infra/
+**/.venv/
+**/cdk.out/
 
 # Docs and offline scripts are not needed at runtime.
 M1-discovery/

@@ -17,6 +17,12 @@ from pathlib import Path
 # The in-process mock systems must not write into the developer's .runtime/mock_systems store.
 os.environ.setdefault("MOCK_RUNTIME_DIR", tempfile.mkdtemp(prefix="claimsense-mocks-"))
 
+# Tests are hermetic: the developer's .env (e.g. CLAIMSENSE_AUTH=cognito, CLAIMSENSE_BRAIN=openai, an AWS audit
+# table) must not change what they test or cost anything. Set before claimsense.config reads .env; real env vars
+# win over .env, so these hold. Tests that need another mode patch SETTINGS themselves (test_cognito.py).
+os.environ.update({"CLAIMSENSE_AUTH": "dev", "CLAIMSENSE_BRAIN": "mock", "CLAIMSENSE_BOUNDARY_URL": "",
+                   "CLAIMSENSE_AUDIT_TABLE": ""})
+
 import pytest
 
 from claimsense.access.audit import AuditSink

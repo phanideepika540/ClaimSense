@@ -1,6 +1,7 @@
 {
   "app": "python app.py",
   "context": {
-    "callback_urls": "http://localhost:8000/"
+    "callback_urls": "http://localhost:8000/",
+    "brain": "mock"
   }
 }

@@ -2,6 +2,28 @@
 
 Engagement decision log (ADR-lite). Newest first.
 
+## 2026-12-23 - AWS pilot layout: CloudFront to a private load balancer, Fargate without NAT, DynamoDB audit
+- **Decision:** Stack `ClaimSenseApp` (CDK, us-east-1) runs the three compose services on ECS Fargate from one image.
+  - **Entry:** HTTPS comes in only through CloudFront. CloudFront reaches an **internal** load balancer through a VPC origin, and the load balancer's security group admits only CloudFront's origin-facing prefix list.
+  - **Service isolation:** security groups replace compose's two networks. claimsense admits only the load balancer; boundary admits only claimsense; client-systems admits only the boundary.
+  - **Outbound:** tasks sit in public subnets with public IPs for outbound calls and admit nothing from the internet. There is no NAT gateway.
+  - **Audit:** a DynamoDB table (partition `request_id`, sort `sk`, sparse index `by_claim`) with point-in-time recovery, kept when the stack is destroyed. The boundary's role may only `PutItem` and `Query`, and every put is conditional on the key not existing.
+  - **AWS console sign-in:** its own Cognito app client, whose return address is the CloudFront URL.
+  - **Model timeout:** `MODEL_TIMEOUT_S=50`, under CloudFront's 60 s origin limit.
+  - **Secrets and defaults:** dev endpoints are off; the OpenAI key comes from Secrets Manager; the brain is `mock` until switched with `-c brain=openai`.
+- **Why:** Tokens never cross the public internet in plain HTTP, there is one public entry point, and we get HTTPS without owning a domain. The isolation tested in compose holds on AWS. An audit row can't be changed or deleted by the app, and access fails if the row can't be written. A NAT gateway would roughly double the running cost of the pilot for no security gain, because nothing listens on the public IPs.
+- **Alternatives considered:**
+  - Public load balancer with a secret CloudFront header (rejected: traffic between CloudFront and the load balancer is plain HTTP on the internet).
+  - Load balancer with its own certificate (needs a domain we don't have yet).
+  - NAT gateway plus private tasks (cost).
+  - VPC endpoints for every AWS service (cost and complexity for a pilot).
+  - Audit in CloudWatch Logs (harder to query by request or claim, and no conditional writes).
+- **Owner:** FDE team, with the CISO consulted
+- **Revisit when:**
+  - The client gives us a domain: add a certificate and HTTPS to the load balancer.
+  - Model runs need more than 50 s: ask for a CloudFront origin-timeout quota increase, or make assess asynchronous.
+  - Moving to production: private subnets with VPC endpoints, WAF on CloudFront, and the real client systems in place of the mocks.
+
 ## 2026-12-22 - Cognito access tokens, not ID tokens
 - **Decision:** With `CLAIMSENSE_AUTH=cognito`, every service (API, boundary, mock client systems) accepts only a Cognito **access** token, through one verifier (`access/tokens.py`). It checks: RS256 only, key from the pool's JWKS, `iss` = the pool, `token_use=access`, `client_id` = our app client, and `exp`. `username` becomes the user and must match `assigned_adjuster`. `cognito:groups` filtered to adjuster / claims_manager / siu become the roles. The console signs in through the Cognito hosted login (auth code + PKCE, public client) and keeps the token in `sessionStorage`. The user pool is built with CDK in us-east-1. MFA is off for the synthetic pilot users. Their passwords are random, generated into Secrets Manager by the stack and set in Cognito by a small Lambda during deploy. The lab role cannot call `AdminSetUserPassword`, and this way nobody chooses, types or shares a password. Dev HS256 tokens stay for CI, evals and local runs (`CLAIMSENSE_AUTH=dev`), and `/dev/token` exists only in dev mode.
 - **Why:** Access tokens are meant to authorise API calls, and ID tokens are meant to tell the client who signed in. An ID token has `aud` but no `token_use=access`, so accepting it would let any token the pool issued for any app reach our data. Pinning RS256 blocks the "alg none" and "HS256 signed with the public key" attacks. A single verifier means the API, the boundary and the mocks can't drift apart on what they accept.

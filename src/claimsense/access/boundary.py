@@ -35,7 +35,7 @@ from ..contracts import (ClaimListItem, ClaimRecord, DecisionAck, DecisionWrite,
                          StoredDecision, StoredRecommendation)
 from ..integrations.base import ClientSystems
 from ..integrations.errors import BoundaryError, Forbidden, NotFound, ValidationFailed
-from .audit import AuditSink
+from .audit import AuditSink, DynamoAuditSink
 from .identity import Caller
 
 ELEVATED_ROLES = {"claims_manager", "siu"}
@@ -61,7 +61,7 @@ class DataAccessBoundary:
     """Wraps the client systems. Every public method checks entitlement first, writes an audit record (granted
     or denied), and returns only typed contract objects."""
     systems: ClientSystems
-    audit: AuditSink
+    audit: AuditSink | DynamoAuditSink
     linked_summary_allowed: bool = SETTINGS.linked_summary_allowed
 
     def _sys(self, caller: Caller):

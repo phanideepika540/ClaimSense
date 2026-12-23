@@ -97,13 +97,36 @@ cdk deploy ClaimSenseAuth          # prints CognitoUserPoolId, CognitoClientId, 
 aws secretsmanager get-secret-value --secret-id claimsense/pilot-users/carol --query SecretString --output text
 ```
 (Or Secrets Manager console → `claimsense/pilot-users/carol` → Retrieve secret value.) After `cdk destroy`, Secrets Manager keeps the names reserved for 7–30 days; to redeploy sooner, run `aws secretsmanager delete-secret --secret-id claimsense/pilot-users/<user> --force-delete-without-recovery` for each user.
-Copy the outputs into `.env` (`COGNITO_USER_POOL_ID`, `COGNITO_CLIENT_ID`, `COGNITO_DOMAIN`) and set `CLAIMSENSE_AUTH=cognito`. **Open the console at http://localhost:8000/**, not 127.0.0.1: Cognito allows plain http only for `localhost`, and it is the only return address registered. More return addresses (the ALB URL later): `cdk deploy -c callback_urls="http://localhost:8000/,https://<alb>/"`. Remove everything: `cdk destroy ClaimSenseAuth`.
+Copy the outputs into `.env` (`COGNITO_USER_POOL_ID`, `COGNITO_CLIENT_ID`, `COGNITO_DOMAIN`) and set `CLAIMSENSE_AUTH=cognito`. **Open the console at http://localhost:8000/**, not 127.0.0.1: Cognito allows plain http only for `localhost`, and it is the only return address registered. The AWS console doesn't use this client: `ClaimSenseApp` creates its own, with the CloudFront URL as return address. Remove everything: `cdk destroy --all`.
 
 Two-user test in cognito mode: the app client needs `ALLOW_USER_PASSWORD_AUTH`, and the passwords go in your local `.env` only, never in the repo:
 ```powershell
 # .env: TWO_USER_PASSWORD_CAROL=...   TWO_USER_PASSWORD_ALICE=...
 .\.venv\Scripts\python scripts\two_user_test.py
 ```
+
+## Run it on AWS (stack `ClaimSenseApp`)
+```
+browser --https--> CloudFront --VPC origin--> internal ALB --> claimsense --> boundary --> client-systems
+                                                                              boundary --> DynamoDB audit
+```
+Three Fargate services from one image, security groups in place of compose's two networks (claimsense admits only the ALB, boundary only claimsense, client-systems only the boundary), no public load balancer, no NAT gateway, append-only DynamoDB audit, Cognito sign-in only, dev endpoints off, brain `mock` by default. Why: DECISIONS.md 2026-12-23. Costs roughly $1–2 a day while running; `cdk destroy ClaimSenseApp` between sessions (the audit table is kept).
+
+In CloudShell (Docker is available there; the first deploy builds the image and takes 10–20 minutes, mostly CloudFront):
+```bash
+cd ~/ClaimSense && git pull
+cd infra && source .venv/bin/activate && pip install -q -r requirements.txt
+export JSII_RUNTIME_PACKAGE_CACHE=disabled
+cdk deploy --all            # prints ConsoleUrl, AuditTableName, CloudConsoleClientId, OpenAIKeySecret
+```
+Open `ConsoleUrl` and sign in (e.g. as carol). Two-user test against AWS, audit read straight from DynamoDB, passwords from Secrets Manager:
+```bash
+cd ~/ClaimSense && pip install --user -q requests boto3
+python3 scripts/two_user_test.py --base-url <ConsoleUrl> --audit-table <AuditTableName>
+```
+The evidence is written in CloudShell's copy of the repo (`M4-integration-access/evidence/`): download it with Actions → Download file.
+
+Live model on AWS: put the real key in the secret (`aws secretsmanager put-secret-value --secret-id claimsense/openai-api-key --secret-string <key>`, or in the console), then `cdk deploy ClaimSenseApp -c brain=openai`. A model run must finish inside 50 s (CloudFront waits at most 60 s); slower runs come back as the labelled fallback ROUTE.
 
 ## Mock client systems (`mock_systems/`)
 | System | Port | Endpoints | Behaves like a source system |
@@ -119,7 +142,7 @@ All routes need `Authorization: Bearer <JWT>` (401; dev or Cognito, the same ver
 |---|---|---|
 | `src/claimsense/contracts.py` | typed client-system contracts (Pydantic, strict); the single source for the app, mocks, evals and data scripts. Documented in `M2-design/contracts/contracts.md` | code |
 | `src/claimsense/integrations/` | `ClientSystems` seam; `fixture_backend.py` (in-process, CI); `http_backend.py` (REST to the client systems: token forwarding, retries, strict parsing) | code |
-| `src/claimsense/access/` | `boundary.py` entitlement + audit before any fetch; `remote_boundary.py` the same methods over HTTP to the boundary service; `identity.py` (`caller_from_bearer`) + `tokens.py` (the one token verifier: dev HS256 or Cognito access tokens) + `dev_tokens.py` dev users; `audit.py` (**M4: DynamoDB**) | code |
+| `src/claimsense/access/` | `boundary.py` entitlement + audit before any fetch; `remote_boundary.py` the same methods over HTTP to the boundary service; `identity.py` (`caller_from_bearer`) + `tokens.py` (the one token verifier: dev HS256 or Cognito access tokens) + `dev_tokens.py` dev users; `audit.py` (JSONL file locally, DynamoDB on AWS when `CLAIMSENSE_AUDIT_TABLE` is set) | code |
 | `src/claimsense/boundary_service/` | the boundary as its own FastAPI service (`python -m claimsense.boundary_service`, port 8200): re-verifies the JWT on every `/v1` route, wraps `DataAccessBoundary`, owns the one audit trail | code |
 | `src/claimsense/deterministic/` | `rules.py` reference rules; `dossier.py` frozen dossier: term, peril, coverage, deductible, ratio, net, linked claims, citable docs, evidence gaps, `red_flags`, injection scan | code |
 | `src/claimsense/retrieval/` | BM25 clause search that logs every retrieved ID | code |
@@ -130,11 +153,11 @@ All routes need `Authorization: Bearer <JWT>` (401; dev or Cognito, the same ver
 | `src/claimsense/api/` | FastAPI service (`server.py`) + adjuster console (`static/index.html`); decisions in `src/claimsense/decisions.py` | code |
 | `data/` | fixture CSVs, 64 authored document bodies (`author_documents.py`), 31-clause corpus | data |
 | `evals/run_eval.py` | golden-set runner + gate | |
-| `infra/` | AWS CDK (Python): `ClaimSenseAuth` Cognito stack, `pilot_users.json`, `set_passwords_fn.py` (sets passwords from Secrets Manager); tests in `infra/tests` | infra |
+| `infra/` | AWS CDK (Python): `ClaimSenseApp` (Fargate, private ALB, CloudFront, DynamoDB audit) and `ClaimSenseAuth` Cognito stack, `pilot_users.json`, `set_passwords_fn.py` (sets passwords from Secrets Manager); tests in `infra/tests` | infra |
 | `scripts/validate_fixtures.py` | checks every fixture row against the contracts; regenerates `M2-design/contracts/schemas/` | |
 
 ## What is a placeholder until M4
-DynamoDB audit/reviews, the production UI, deploy. The interfaces they plug into are in place. Done in M4: the boundary as its own service (compose `boundary`), Cognito access-token verification in code (`CLAIMSENSE_AUTH=cognito`), and the Cognito user pool as code (`infra/`, stack `ClaimSenseAuth`).
+The production UI, CI pushing images to ECR. Done in M4: the boundary as its own service (compose `boundary`), Cognito access-token verification in code (`CLAIMSENSE_AUTH=cognito`), the Cognito user pool as code (`infra/`, stack `ClaimSenseAuth`), the DynamoDB audit sink (`CLAIMSENSE_AUDIT_TABLE`), and the AWS deployment as code (stack `ClaimSenseApp`).
 
 ## Note on mock-brain scores
 `mock_brain.py` is a rule stand-in so CI can run without a key. It was written with the golden set in view, so its 100% says the plumbing, guard and writer work, **not** that the product judges well. Decision accuracy is measured with `--brain openai`.

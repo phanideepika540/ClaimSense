@@ -46,6 +46,28 @@ def pilot_users() -> dict[str, str]:
     return json.loads(USERS_FILE.read_text(encoding="utf-8"))["users"]
 
 
+def console_client_options(name: str, callback_urls: list[str]) -> dict:
+    """Settings for a console app client: public (a browser page, so no secret), auth code + PKCE via the hosted
+    login, USER_PASSWORD_AUTH for the two-user test script, 1-hour access tokens, revocable."""
+    return dict(
+        user_pool_client_name=name,
+        generate_secret=False,
+        auth_flows=cognito.AuthFlow(user_password=True, user_srp=True),
+        o_auth=cognito.OAuthSettings(
+            flows=cognito.OAuthFlows(authorization_code_grant=True),
+            scopes=[cognito.OAuthScope.OPENID],
+            callback_urls=callback_urls,
+            logout_urls=callback_urls,
+        ),
+        supported_identity_providers=[cognito.UserPoolClientIdentityProvider.COGNITO],
+        prevent_user_existence_errors=True,
+        enable_token_revocation=True,
+        access_token_validity=Duration.hours(1),
+        id_token_validity=Duration.hours(1),
+        refresh_token_validity=Duration.days(1),
+    )
+
+
 class AuthStack(Stack):
     def __init__(self, scope: Construct, construct_id: str, **kwargs) -> None:
         super().__init__(scope, construct_id, **kwargs)
@@ -76,24 +98,10 @@ class AuthStack(Stack):
             cognito_domain=cognito.CognitoDomainOptions(domain_prefix=domain_prefix),
         )
 
-        client = pool.add_client(
-            "Console",
-            user_pool_client_name="claimsense-console",
-            generate_secret=False,
-            auth_flows=cognito.AuthFlow(user_password=True, user_srp=True),
-            o_auth=cognito.OAuthSettings(
-                flows=cognito.OAuthFlows(authorization_code_grant=True),
-                scopes=[cognito.OAuthScope.OPENID],
-                callback_urls=callback_urls,
-                logout_urls=callback_urls,
-            ),
-            supported_identity_providers=[cognito.UserPoolClientIdentityProvider.COGNITO],
-            prevent_user_existence_errors=True,
-            enable_token_revocation=True,
-            access_token_validity=Duration.hours(1),
-            id_token_validity=Duration.hours(1),
-            refresh_token_validity=Duration.days(1),
-        )
+        # Local console (compose on localhost). The AWS console gets its own client in ClaimSenseApp, whose
+        # return address is the CloudFront URL; same pool, same users, same settings (console_client_options).
+        client = pool.add_client("Console", **console_client_options("claimsense-console", callback_urls))
+        self.pool, self.domain, self.local_client = pool, domain, client
 
         groups = {
             name: cognito.CfnUserPoolGroup(self, f"Group-{name}", user_pool_id=pool.user_pool_id,

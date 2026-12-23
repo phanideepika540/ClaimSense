@@ -1,7 +1,11 @@
 """Append-only audit trail: one AuditRecord per call, granted or denied.
 
-M3: in-memory (+ optional JSONL file). M4: DynamoDB `audit_log` with an IAM policy that
-denies UpdateItem/DeleteItem. The sink interface does not change.
+Two sinks, one interface (write / trail):
+  - AuditSink: in memory, plus a JSONL file when `path` is set (CLI, tests, evals, compose).
+  - DynamoAuditSink: a DynamoDB table (AWS; CLAIMSENSE_AUDIT_TABLE). The boundary's task role may only PutItem
+    (and Query, for trail); no UpdateItem or DeleteItem anywhere, and every put is conditional on the key not
+    existing, so a row can never be overwritten. If the table can't be written, the call fails (UpstreamError):
+    no data access without an audit row.
 
 Exactly one sink exists per deployment, owned by the data access boundary (DECISIONS.md 2026-12-21 "One audit
 trail, owned by the boundary service"). The claimsense container writes its own `assess_claim` rows through the
@@ -12,6 +16,7 @@ present in the audit trail"); CHARTER.md section 8, M4 exit gate "every call aud
 """
 from __future__ import annotations
 
+import itertools
 import json
 import uuid
 from dataclasses import dataclass, field
@@ -19,6 +24,27 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from ..contracts import AuditRecord
+from ..integrations.errors import UpstreamError
+
+
+def new_record(*, request_id: str, user: str, roles: tuple[str, ...], action: str, resource: str,
+               decision: str, reason: str | None = None) -> AuditRecord:
+    """Build one AuditRecord (who, what action, on which resource, granted or denied, and why)."""
+    return AuditRecord(audit_id="AUD-" + uuid.uuid4().hex[:20], at=datetime.now(timezone.utc),
+                       request_id=request_id, user=user, roles=list(roles), action=action,
+                       resource=resource, decision=decision, reason=(reason or None) and reason[:200])
+
+
+def claim_of(resource: str) -> str | None:
+    """The claim a resource belongs to ("CLM-2024-1873/recommendations" -> "CLM-2024-1873"), else None."""
+    head = resource.split("/", 1)[0]
+    return head if head.startswith("CLM-") else None
+
+
+def trail_by_claim(rows: list[AuditRecord], claim_id: str) -> list[AuditRecord]:
+    """Every row of every request that touched the claim (its policy, documents and linked VIN included)."""
+    rids = {r.request_id for r in rows if r.resource.startswith(claim_id)}
+    return [r for r in rows if r.request_id in rids]
 
 
 @dataclass
@@ -29,11 +55,10 @@ class AuditSink:
 
     def write(self, *, request_id: str, user: str, roles: tuple[str, ...], action: str, resource: str,
               decision: str, reason: str | None = None) -> AuditRecord:
-        """Append one AuditRecord (who, what action, on which resource, granted or denied, and why). There is
-        no update or delete: append-only, as contracts.md "Audit record" requires."""
-        rec =AuditRecord(audit_id="AUD-" + uuid.uuid4().hex[:20], at=datetime.now(timezone.utc),
-                          request_id=request_id, user=user, roles=list(roles), action=action,
-                          resource=resource, decision=decision, reason=(reason or None) and reason[:200])
+        """Append one AuditRecord. There is no update or delete: append-only, as contracts.md "Audit record"
+        requires."""
+        rec = new_record(request_id=request_id, user=user, roles=roles, action=action, resource=resource,
+                         decision=decision, reason=reason)
         self.records.append(rec)                       # append-only: there is no update/delete method
         if self.path:
             self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -57,6 +82,64 @@ class AuditSink:
         if request_id:
             rows = [r for r in rows if r.request_id == request_id]
         if claim_id:
-            rids = {r.request_id for r in rows if r.resource.startswith(claim_id)}
-            rows = [r for r in rows if r.request_id in rids]
+            rows = trail_by_claim(rows, claim_id)
         return rows
+
+
+class DynamoAuditSink:
+    """The audit trail in a DynamoDB table (AWS).
+
+    Table: partition key `request_id`, sort key `sk` = "<at ISO>#<seq>#<audit_id>" (write order inside a request;
+    a request is handled by one boundary process, whose counter breaks same-microsecond ties), and a
+    sparse index `by_claim` (partition key `claim_id`, set only on rows whose resource is a claim) for a claim's
+    trail. The infra stack (infra/claimsense_infra/app_stack.py) creates it with the same names."""
+    CLAIM_INDEX = "by_claim"
+
+    def __init__(self, table_name: str, table=None):
+        if table is None:
+            import boto3                                  # only needed on AWS; tests pass a fake table
+            table = boto3.resource("dynamodb").Table(table_name)
+        self.table = table
+        self._seq = itertools.count()
+
+    def write(self, *, request_id: str, user: str, roles: tuple[str, ...], action: str, resource: str,
+              decision: str, reason: str | None = None) -> AuditRecord:
+        """Put one row; refuse to overwrite. Any failure fails the call (no access without an audit row)."""
+        rec = new_record(request_id=request_id, user=user, roles=roles, action=action, resource=resource,
+                         decision=decision, reason=reason)
+        item = {k: v for k, v in rec.model_dump(mode="json").items() if v is not None}
+        item["sk"] = f"{item['at']}#{next(self._seq):09d}#{rec.audit_id}"   # same-microsecond rows keep order
+        if claim := claim_of(resource):
+            item["claim_id"] = claim
+        try:
+            self.table.put_item(Item=item,
+                                ConditionExpression="attribute_not_exists(request_id) AND attribute_not_exists(sk)")
+        except Exception as e:                            # never let a call through unaudited
+            raise UpstreamError(f"audit store unavailable ({type(e).__name__})") from e
+        return rec
+
+    def _query(self, **kw) -> list[dict]:
+        items, start = [], None
+        while True:
+            page = self.table.query(**kw, **({"ExclusiveStartKey": start} if start else {}))
+            items += page.get("Items", [])
+            start = page.get("LastEvaluatedKey")
+            if not start:
+                return items
+
+    def _rows(self, request_id: str) -> list[AuditRecord]:
+        items = self._query(KeyConditionExpression="request_id = :r", ExpressionAttributeValues={":r": request_id})
+        return [AuditRecord.model_validate({k: v for k, v in i.items() if k not in ("sk", "claim_id")})
+                for i in items]
+
+    def trail(self, request_id: str | None = None, claim_id: str | None = None) -> list[AuditRecord]:
+        """One request's rows (time order), or every request that touched a claim."""
+        if request_id:
+            rows = self._rows(request_id)
+            return trail_by_claim(rows, claim_id) if claim_id else rows
+        if claim_id:
+            hits = self._query(IndexName=self.CLAIM_INDEX, KeyConditionExpression="claim_id = :c",
+                               ExpressionAttributeValues={":c": claim_id})
+            rids = sorted({h["request_id"] for h in hits})
+            return [r for rid in rids for r in self._rows(rid)]
+        raise ValueError("trail needs request_id or claim_id")
