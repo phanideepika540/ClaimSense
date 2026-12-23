@@ -126,6 +126,17 @@ python3 scripts/two_user_test.py --base-url <ConsoleUrl> --audit-table <AuditTab
 ```
 The evidence is written in CloudShell's copy of the repo (`M4-integration-access/evidence/`): download it with Actions → Download file.
 
+### CI → ECR behind the eval gate (stack `ClaimSenseCi`)
+On every push to `main`, GitHub Actions runs the tests and eval gates (job `gate`). **Only if they pass**, job `push-image` builds the image and pushes it to ECR repo `claimsense`, tagged with the commit SHA (tags are immutable). GitHub signs in to AWS with its OIDC token and a role that only `main` of this repository may assume and that may only push to this one repository: no AWS keys in GitHub.
+
+One-time setup:
+1. CloudShell: `aws iam list-open-id-connect-providers`. If a `token.actions.githubusercontent.com` provider already exists, add `-c github_oidc_provider_arn=<its ARN>` to the next command (an account can hold only one).
+2. CloudShell (in `infra`, venv active, `JSII_RUNTIME_PACKAGE_CACHE=disabled`): `cdk deploy ClaimSenseCi`. It prints `CiRoleArn` and `EcrRepositoryUri`.
+3. GitHub → repository → Settings → Secrets and variables → Actions → **Variables** tab: add `AWS_CI_ROLE_ARN` and `ECR_REPOSITORY_URI` with those values. They are not secrets.
+4. Push to `main` (or re-run the latest workflow). The run summary shows the pushed image and the deploy command.
+
+Deploy a gated image: `cdk deploy ClaimSenseApp -c image_tag=<commit SHA>`. The `ImageSource` output says which kind is running: `ECR claimsense:<sha> (CI, gated)` or `built during cdk deploy (not gated)`.
+
 Live model on AWS: put the real key in the secret (`aws secretsmanager put-secret-value --secret-id claimsense/openai-api-key --secret-string <key>`, or in the console), then `cdk deploy ClaimSenseApp -c brain=openai`. A model run must finish inside 50 s (CloudFront waits at most 60 s); slower runs come back as the labelled fallback ROUTE.
 
 ## Mock client systems (`mock_systems/`)
@@ -157,7 +168,7 @@ All routes need `Authorization: Bearer <JWT>` (401; dev or Cognito, the same ver
 | `scripts/validate_fixtures.py` | checks every fixture row against the contracts; regenerates `M2-design/contracts/schemas/` | |
 
 ## What is a placeholder until M4
-The production UI, CI pushing images to ECR. Done in M4: the boundary as its own service (compose `boundary`), Cognito access-token verification in code (`CLAIMSENSE_AUTH=cognito`), the Cognito user pool as code (`infra/`, stack `ClaimSenseAuth`), the DynamoDB audit sink (`CLAIMSENSE_AUDIT_TABLE`), and the AWS deployment as code (stack `ClaimSenseApp`).
+The production UI, CloudWatch dashboard and alarms. Done in M4: CI pushing images to ECR behind the eval gate (stack `ClaimSenseCi`), the boundary as its own service (compose `boundary`), Cognito access-token verification in code (`CLAIMSENSE_AUTH=cognito`), the Cognito user pool as code (`infra/`, stack `ClaimSenseAuth`), the DynamoDB audit sink (`CLAIMSENSE_AUDIT_TABLE`), and the AWS deployment as code (stack `ClaimSenseApp`).
 
 ## Note on mock-brain scores
 `mock_brain.py` is a rule stand-in so CI can run without a key. It was written with the golden set in view, so its 100% says the plumbing, guard and writer work, **not** that the product judges well. Decision accuracy is measured with `--brain openai`.

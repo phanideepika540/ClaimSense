@@ -34,6 +34,7 @@ from aws_cdk import aws_cloudfront_origins as origins
 from aws_cdk import aws_cognito as cognito
 from aws_cdk import aws_dynamodb as dynamodb
 from aws_cdk import aws_ec2 as ec2
+from aws_cdk import aws_ecr as ecr
 from aws_cdk import aws_ecr_assets as ecr_assets
 from aws_cdk import aws_ecs as ecs
 from aws_cdk import aws_elasticloadbalancingv2 as elbv2
@@ -54,9 +55,10 @@ AUDIT_INDEX = "by_claim"                             # must match claimsense.acc
 
 class AppStack(Stack):
     def __init__(self, scope: Construct, construct_id: str, *, auth: AuthStack, image_directory: Path = REPO,
-                 **kwargs) -> None:
+                 ci_repository: ecr.IRepository | None = None, **kwargs) -> None:
         super().__init__(scope, construct_id, **kwargs)
         brain = self.node.try_get_context("brain") or "mock"
+        image_tag = self.node.try_get_context("image_tag")    # a commit SHA that CI pushed after the eval gate
         prefix_list = self.node.try_get_context("cloudfront_prefix_list") or CLOUDFRONT_PREFIX_LIST_US_EAST_1
 
         # ------------------------------------------------------------------ network
@@ -134,8 +136,15 @@ class AppStack(Stack):
         # ------------------------------------------------------------------ services
         cluster = ecs.Cluster(self, "Cluster", vpc=vpc)
         cluster.add_default_cloud_map_namespace(name=NAMESPACE, vpc=vpc)
-        image = ecs.ContainerImage.from_docker_image_asset(ecr_assets.DockerImageAsset(
-            self, "Image", directory=str(image_directory), platform=ecr_assets.Platform.LINUX_AMD64))
+        if image_tag:
+            # The gated path: run exactly the image CI pushed after tests + eval gate passed.
+            if ci_repository is None:
+                raise ValueError("image_tag needs the CI repository (ClaimSenseCi)")
+            image = ecs.ContainerImage.from_ecr_repository(ci_repository, tag=image_tag)
+        else:
+            # Fallback (first deploys, labs without CI): build from this checkout during cdk deploy.
+            image = ecs.ContainerImage.from_docker_image_asset(ecr_assets.DockerImageAsset(
+                self, "Image", directory=str(image_directory), platform=ecr_assets.Platform.LINUX_AMD64))
 
         common_env = {
             "CLAIMSENSE_AUTH": "cognito",
@@ -210,3 +219,5 @@ class AppStack(Stack):
         CfnOutput(self, "AuditTableName", value=audit.table_name)
         CfnOutput(self, "CloudConsoleClientId", value=cloud_client.user_pool_client_id)
         CfnOutput(self, "OpenAIKeySecret", value=openai_key.secret_name)
+        CfnOutput(self, "ImageSource", value=f"ECR claimsense:{image_tag} (CI, gated)" if image_tag
+                  else "built during cdk deploy (not gated)")

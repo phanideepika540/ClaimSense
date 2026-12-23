@@ -2,24 +2,32 @@
 
 Stacks:
   ClaimSenseAuth - Cognito user pool, local console client, groups, pilot users (DECISIONS.md 2026-12-22)
+  ClaimSenseCi   - ECR repository `claimsense` + the GitHub Actions role (OIDC, main branch only) that pushes to it
+                   after the eval gate passes
   ClaimSenseApp  - the three services on ECS Fargate, private ALB, CloudFront (HTTPS), DynamoDB audit table,
                    the AWS console's Cognito client. Depends on ClaimSenseAuth.
 
     cd infra
     pip install -r requirements.txt
-    cdk bootstrap                  # once per account + region
-    cdk deploy --all               # builds the Docker image (needs Docker), then both stacks
+    cdk bootstrap                                   # once per account + region
+    cdk deploy ClaimSenseCi                         # once: ECR repo + CI role
+    cdk deploy ClaimSenseApp -c image_tag=<sha>     # run an image CI pushed (gated)
+    cdk deploy ClaimSenseApp                        # or build from this checkout (needs Docker; not gated)
 
 Context (cdk.json, or -c on the command line):
   callback_urls           local console return URLs (ClaimSenseAuth). Default http://localhost:8000/
   domain_prefix           hosted-login prefix. Default claimsense-<account id>
   brain                   mock | openai for the AWS claimsense service. Default mock
   cloudfront_prefix_list  CloudFront origin-facing prefix list id. Default: the us-east-1 one
+  image_tag               ClaimSenseApp runs claimsense:<image_tag> from the CI repository instead of building
+  github_repo             owner/name allowed to push (ClaimSenseCi). Default phanideepika540/ClaimSense
+  github_oidc_provider_arn  reuse the account's existing GitHub OIDC provider instead of creating one
 """
 import aws_cdk as cdk
 
 from claimsense_infra.app_stack import AppStack
 from claimsense_infra.auth_stack import AuthStack
+from claimsense_infra.ci_stack import CiStack
 
 REGION = "us-east-1"
 ENV = cdk.Environment(region=REGION)
@@ -29,8 +37,12 @@ auth = AuthStack(
     app, "ClaimSenseAuth", env=ENV,
     description="ClaimSense pilot: Cognito user pool, console app client, groups and synthetic users",
 )
+ci = CiStack(
+    app, "ClaimSenseCi", env=ENV,
+    description="ClaimSense CI: ECR repository and the GitHub Actions role that pushes to it after the eval gate",
+)
 AppStack(
-    app, "ClaimSenseApp", auth=auth, env=ENV,
+    app, "ClaimSenseApp", auth=auth, ci_repository=ci.repository, env=ENV,
     description="ClaimSense pilot: Fargate services, private ALB, CloudFront, DynamoDB audit",
 )
 cdk.Tags.of(app).add("Project", "ClaimSense")

@@ -1,5 +1,8 @@
 # ClaimSense CI eval gate. The merge button is a test: unit tests + the v1 golden set must pass
-# or the PR is blocked (and, in M4, the image is never pushed to ECR).
+# or the PR is blocked, and the image is never pushed to ECR (job push-image needs the gate job).
+# push-image runs only on pushes to main, and only once the repository variables AWS_CI_ROLE_ARN and
+# ECR_REPOSITORY_URI are set (outputs of the ClaimSenseCi stack). It signs in to AWS with GitHub's OIDC token:
+# no AWS keys are stored in GitHub.
 name: eval-gate
 on:
   pull_request:
@@ -37,5 +40,32 @@ jobs:
         with:
           name: eval-reports
           path: evals/reports/
+
+  push-image:
+    needs: gate                       # gate failed -> this job never runs -> nothing is pushed
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.AWS_CI_ROLE_ARN != ''
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write                 # GitHub's OIDC token, exchanged for short-lived AWS credentials
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_CI_ROLE_ARN }}
+          aws-region: us-east-1
+      - uses: aws-actions/amazon-ecr-login@v2
+      - name: Build and push (tag = commit SHA; tags are immutable)
+        env:
+          REPO: ${{ vars.ECR_REPOSITORY_URI }}
+        run: |
+          docker build --platform linux/amd64 -t "$REPO:$GITHUB_SHA" .
+          docker push "$REPO:$GITHUB_SHA"
+          {
+            echo "### Image pushed after the eval gate passed"
+            echo "\`$REPO:$GITHUB_SHA\`"
+            echo ""
+            echo "Deploy it: \`cdk deploy ClaimSenseApp -c image_tag=$GITHUB_SHA\`"
+          } >> "$GITHUB_STEP_SUMMARY"
 # M5: add a job (manual / nightly) that runs `--set v2 --brain openai --strict` with
 # OPENAI_API_KEY from repository secrets: that run is the acceptance readout.
