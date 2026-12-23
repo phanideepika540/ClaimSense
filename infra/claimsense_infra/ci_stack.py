@@ -21,6 +21,9 @@ from constructs import Construct
 
 GITHUB_OIDC_URL = "token.actions.githubusercontent.com"
 DEFAULT_REPO = "phanideepika540/ClaimSense"
+# GitHub's OIDC subject names the owner and repository with their numeric IDs (owner@id/name@id), as seen in
+# CloudTrail. The IDs also mean a deleted-and-recreated repository of the same name cannot assume the role.
+DEFAULT_SUBJECT_REPO = "phanideepika540@207281702/ClaimSense@1492084030"
 PUSH_ACTIONS = ["ecr:BatchCheckLayerAvailability", "ecr:InitiateLayerUpload", "ecr:UploadLayerPart",
                 "ecr:CompleteLayerUpload", "ecr:PutImage", "ecr:BatchGetImage", "ecr:DescribeImages"]
 
@@ -29,6 +32,7 @@ class CiStack(Stack):
     def __init__(self, scope: Construct, construct_id: str, **kwargs) -> None:
         super().__init__(scope, construct_id, **kwargs)
         github_repo = self.node.try_get_context("github_repo") or DEFAULT_REPO
+        subject_repo = self.node.try_get_context("github_subject_repo") or DEFAULT_SUBJECT_REPO
         existing_provider = self.node.try_get_context("github_oidc_provider_arn")
 
         self.repository = ecr.Repository(
@@ -58,7 +62,7 @@ class CiStack(Stack):
             assumed_by=iam.WebIdentityPrincipal(provider_arn, conditions={
                 "StringEquals": {
                     f"{GITHUB_OIDC_URL}:aud": "sts.amazonaws.com",
-                    f"{GITHUB_OIDC_URL}:sub": f"repo:{github_repo}:ref:refs/heads/main",
+                    f"{GITHUB_OIDC_URL}:sub": f"repo:{subject_repo}:ref:refs/heads/main",
                 },
             }),
         )

@@ -37,7 +37,7 @@ def test_only_main_of_the_one_repo_may_assume_the_role():
             "Action": "sts:AssumeRoleWithWebIdentity",
             "Condition": {"StringEquals": {
                 "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
-                "token.actions.githubusercontent.com:sub": "repo:phanideepika540/ClaimSense:ref:refs/heads/main",
+                "token.actions.githubusercontent.com:sub": "repo:phanideepika540@207281702/ClaimSense@1492084030:ref:refs/heads/main",
             }},
         })]},
     })

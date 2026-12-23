@@ -20,7 +20,9 @@ Context (cdk.json, or -c on the command line):
   brain                   mock | openai for the AWS claimsense service. Default mock
   cloudfront_prefix_list  CloudFront origin-facing prefix list id. Default: the us-east-1 one
   image_tag               ClaimSenseApp runs claimsense:<image_tag> from the CI repository instead of building
-  github_repo             owner/name allowed to push (ClaimSenseCi). Default phanideepika540/ClaimSense
+  github_repo             owner/name shown in the CI role's description (ClaimSenseCi). Default phanideepika540/ClaimSense
+  github_subject_repo     owner@id/name@id that GitHub's OIDC token names; only its main branch may push.
+                          Default phanideepika540@207281702/ClaimSense@1492084030
   github_oidc_provider_arn  reuse the account's existing GitHub OIDC provider instead of creating one
 """
 import aws_cdk as cdk
