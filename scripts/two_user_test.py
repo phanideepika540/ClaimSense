@@ -36,6 +36,9 @@ from pathlib import Path
 import requests
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+import claimsense.config  # noqa: E402,F401  loads .env (e.g. TWO_USER_PASSWORD_*); real env vars still win
+
 EVIDENCE = ROOT / "M4-integration-access" / "evidence"
 CLAIM, OWNER, OTHER = "CLM-2024-1873", "carol", "alice"
 OUTCOMES = {"APPROVE", "FLAG", "ROUTE", "DENY"}
@@ -69,6 +72,7 @@ class TwoUserTest:
         self.base = base.rstrip("/")
         self.stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
         self.steps: list[Step] = []
+        self.sign_in = ""                       # how the tokens were obtained, for the evidence header
         self.tokens = {u: self._token(u) for u in (OWNER, OTHER)}
         self.secrets: set[str] = set()          # carol's claim data that must never reach alice
 
@@ -79,9 +83,12 @@ class TwoUserTest:
         from the environment variable TWO_USER_PASSWORD_<USER> (e.g. TWO_USER_PASSWORD_CAROL), never from the repo."""
         cfg = requests.get(f"{self.base}/auth/config", timeout=10).json()
         if cfg.get("mode") != "cognito":
+            self.sign_in = "dev HS256 tokens from /dev/token"
             r = requests.post(f"{self.base}/dev/token", json={"user": user}, timeout=10)
             r.raise_for_status()
             return r.json()["token"]
+        self.sign_in = (f"Cognito access tokens (USER_PASSWORD_AUTH, region {cfg['region']}, "
+                        f"app client {cfg['client_id']})")
         var = f"TWO_USER_PASSWORD_{user.upper()}"
         password = os.environ.get(var)
         if not password:
@@ -211,12 +218,14 @@ def write_evidence(t: TwoUserTest, health: dict, ok: bool, out_dir: Path = EVIDE
     out_dir.mkdir(parents=True, exist_ok=True)
     stem = out_dir / f"two-user-test-{t.stamp}"
     meta = {"run_at_utc": t.stamp, "base_url": t.base, "git": _git(), "health": health,
+            "sign_in": getattr(t, "sign_in", "") or "unknown",
             "claim": CLAIM, "owner": OWNER, "other_user": OTHER, "result": "PASS" if ok else "FAIL"}
     stem.with_suffix(".json").write_text(json.dumps({**meta, "steps": [asdict(s) | {"passed": s.passed}
                                                                        for s in t.steps]}, indent=2), encoding="utf-8")
     lines = [f"# M4 two-user test: {meta['result']}", "",
              f"- Run at (UTC): {t.stamp}", f"- API: {t.base} (brain `{health.get('brain')}`, backend "
-             f"`{health.get('backend')}`, pipeline {health.get('pipeline_version')})", f"- Code: {meta['git']}",
+             f"`{health.get('backend')}`, pipeline {health.get('pipeline_version')})", f"- Sign-in: {meta['sign_in']}",
+             f"- Code: {meta['git']}",
              f"- Claim {CLAIM}: assigned to **{OWNER}**; **{OTHER}** is another adjuster", "",
              "Exit gate: CHARTER.md section 8, M4 \"Two-user test recorded; every call audited\".", "",
              "| # | Step | User | Request | Expected | Got | Audit rows (action resource decision) | Checks | Result |",
