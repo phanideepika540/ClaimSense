@@ -203,4 +203,58 @@ def test_local_console_client_is_unchanged(stacks):
 
 
 def test_outputs(t):
-    assert {"ConsoleUrl", "AuditTableName", "CloudConsoleClientId", "OpenAIKeySecret"} <= set(t.find_outputs("*"))
+    assert {"ConsoleUrl", "AuditTableName", "CloudConsoleClientId", "OpenAIKeySecret", "DashboardUrl",
+            "AlarmTopicArn"} <= set(t.find_outputs("*"))
+
+
+# ---------------------------------------------------------------------------------------------- monitoring
+def _alarms(t):
+    return {a["Properties"]["AlarmName"]: a["Properties"] for a in t.find_resources("AWS::CloudWatch::Alarm").values()}
+
+
+def test_four_alarms_all_notify_the_topic(t):
+    alarms = _alarms(t)
+    assert set(alarms) == {"claimsense-assess-p95", "claimsense-5xx-rate", "claimsense-fallback-rate",
+                           "claimsense-no-healthy-app"}
+    [topic] = t.find_resources("AWS::SNS::Topic")
+    for name, a in alarms.items():
+        assert a["AlarmActions"] == [{"Ref": topic}] and a["OKActions"] == [{"Ref": topic}], name
+    t.resource_count_is("AWS::SNS::Subscription", 0)          # email only with -c alarm_email
+
+
+def test_p95_alarm_sits_under_the_model_cap(t):
+    a = _alarms(t)["claimsense-assess-p95"]
+    assert a["Threshold"] < MODEL_TIMEOUT_S * 1000
+    assert (a["Namespace"], a["MetricName"], a["ExtendedStatistic"]) == ("ClaimSense", "AssessLatencyMs", "p95")
+    assert a["Dimensions"] == [{"Name": "Service", "Value": "claimsense"}]
+
+
+def test_rate_alarms_thresholds(t):
+    alarms = _alarms(t)
+    assert alarms["claimsense-5xx-rate"]["Threshold"] == 2
+    assert alarms["claimsense-fallback-rate"]["Threshold"] == 5
+    assert alarms["claimsense-no-healthy-app"]["ComparisonOperator"] == "LessThanThreshold"
+    assert alarms["claimsense-no-healthy-app"]["TreatMissingData"] == "breaching"
+
+
+def test_metric_names_match_the_app():
+    """The alarms read what src/claimsense/metrics.py writes."""
+    root = Path(__file__).resolve().parents[2]
+    src = (root / "src/claimsense/metrics.py").read_text(encoding="utf-8")
+    for needle in ('NAMESPACE = "ClaimSense"', 'SERVICE = "claimsense"', '"AssessLatencyMs"', '"Assessments"',
+                   '"GuardFallbacks"'):
+        assert needle in src, needle
+
+
+def test_only_claimsense_emits_metrics_and_dashboard_exists(t):
+    c = _containers(t)
+    assert _env(c["claimsense"])["CLAIMSENSE_METRICS"] == "emf"
+    assert "CLAIMSENSE_METRICS" not in _env(c["boundary"])
+    t.has_resource_properties("AWS::CloudWatch::Dashboard", {"DashboardName": "ClaimSense"})
+
+
+def test_alarm_email_subscribes():
+    app = cdk.App(context={"alarm_email": "ops@example.com"})
+    env = cdk.Environment(region="us-east-1")
+    t = Template.from_stack(AppStack(app, "App", auth=AuthStack(app, "Auth", env=env), env=env))
+    t.has_resource_properties("AWS::SNS::Subscription", {"Protocol": "email", "Endpoint": "ops@example.com"})

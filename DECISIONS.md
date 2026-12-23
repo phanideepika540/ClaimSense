@@ -2,6 +2,29 @@
 
 Engagement decision log (ADR-lite). Newest first.
 
+## 2026-12-23 - Alarm thresholds: assessment p95 at 45 s, 5xx at 2%, guard fallbacks at 5% an hour
+- **Decision:** Four CloudWatch alarms on the AWS pilot, all to SNS topic `claimsense-alarms`:
+  - **assessment p95 > 45 s** over 5 minutes (replaces v1's "p95 > 120 s")
+  - **5xx > 2%** of requests in 2 of 3 five-minute periods, counted only from 20 requests
+  - **guard fallbacks > 5%** of assessments over 1 hour, counted only from 10 assessments
+  - **no healthy claimsense task** behind the load balancer for 2 minutes
+
+  Assessment latency and fallbacks come from one Embedded Metric Format log line per assessment, carrying the `request_id` so a slow or fallback run can be traced to its audit rows.
+- **Why:**
+  - **p95 at 45 s:** model runs are now capped at 50 s, because CloudFront waits at most 60 s. A 120 s alarm could never fire. At 45 s it warns before runs start timing out into fallbacks, and success criterion p95 ≤ 120 s is met while it stays quiet.
+  - **Fallbacks at 5%:** risk-register.md #2's early warning, the same figure as the 2026-12-03 "Revisit when".
+  - **Minimum counts:** they stop one failed request in a quiet pilot from paging anyone.
+  - **EMF lines:** they need no agent, no extra IAM permission and no extra network call.
+- **Alternatives considered:**
+  - Only ALB latency (rejected: it mixes fast page loads with assessments).
+  - Metric filters on the text log line (rejected: they can't pull out the latency number cleanly).
+  - `PutMetricData` from the app (rejected: an extra API call and permission on every assessment).
+- **Owner:** FDE team
+- **Revisit when:**
+  - The 150-case run on AWS gives a real latency distribution.
+  - Assess becomes asynchronous, and the 50 s cap goes away.
+  - Traffic grows past pilot volumes, and the minimum counts can drop.
+
 ## 2026-12-23 - AWS pilot layout: CloudFront to a private load balancer, Fargate without NAT, DynamoDB audit
 - **Decision:** Stack `ClaimSenseApp` (CDK, us-east-1) runs the three compose services on ECS Fargate from one image.
   - **Entry:** HTTPS comes in only through CloudFront. CloudFront reaches an **internal** load balancer through a VPC origin, and the load balancer's security group admits only CloudFront's origin-facing prefix list.

@@ -117,8 +117,9 @@ In CloudShell (Docker is available there; the first deploy builds the image and 
 cd ~/ClaimSense && git pull
 cd infra && source .venv/bin/activate && pip install -q -r requirements.txt
 export JSII_RUNTIME_PACKAGE_CACHE=disabled
-cdk deploy --all            # prints ConsoleUrl, AuditTableName, CloudConsoleClientId, OpenAIKeySecret
+cdk deploy --all            # prints ConsoleUrl, AuditTableName, CloudConsoleClientId, OpenAIKeySecret, DashboardUrl
 ```
+That first deploy builds the image itself (`ImageSource`: not gated). Once CI is set up (below), deploy only gated images: `cdk deploy ClaimSenseApp -c image_tag=<commit SHA>`.
 Open `ConsoleUrl` and sign in (e.g. as carol). Two-user test against AWS, audit read straight from DynamoDB, passwords from Secrets Manager:
 ```bash
 cd ~/ClaimSense && pip install --user -q requests boto3
@@ -138,6 +139,20 @@ One-time setup:
 Deploy a gated image: `cdk deploy ClaimSenseApp -c image_tag=<commit SHA>`. The `ImageSource` output says which kind is running: `ECR claimsense:<sha> (CI, gated)` or `built during cdk deploy (not gated)`.
 
 Live model on AWS: put the real key in the secret (`aws secretsmanager put-secret-value --secret-id claimsense/openai-api-key --secret-string <key>`, or in the console), then `cdk deploy ClaimSenseApp -c brain=openai`. A model run must finish inside 50 s (CloudFront waits at most 60 s); slower runs come back as the labelled fallback ROUTE.
+
+### Dashboard and alarms (CloudWatch)
+Each assessment prints one CloudWatch Embedded Metric Format line (`src/claimsense/metrics.py`, on only when `CLAIMSENSE_METRICS=emf`, which the AWS stack sets for claimsense): latency, a fallback flag, the outcome and the `request_id`, no user names or claim content. CloudWatch turns it into metrics `AssessLatencyMs`, `Assessments`, `GuardFallbacks` in namespace `ClaimSense`.
+
+Dashboard `ClaimSense` (output `DashboardUrl`): alarm status, assessment latency p50/p95 against the 45 s alarm and 50 s cap, assessments and fallbacks with the hourly fallback rate, requests and 5xx, healthy targets, CPU and memory per service, and a Logs Insights table of recent assessments (slowest and fallbacks first, each with its `request_id`; look it up in the audit table for the full trail).
+
+| Alarm | Fires when | Why this threshold |
+|---|---|---|
+| `claimsense-assess-p95` | p95 assessment latency > 45 s over 5 min | Runs are capped at 50 s; near the cap they become fallbacks. Success criterion p95 ≤ 120 s holds while this is quiet |
+| `claimsense-5xx-rate` | 5xx (app + load balancer) > 2% of requests in 2 of 3 five-minute periods, from 20 requests | v1 design threshold |
+| `claimsense-fallback-rate` | guard fallbacks > 5% of assessments over 1 hour, from 10 assessments | risk-register.md #2 early warning |
+| `claimsense-no-healthy-app` | no healthy claimsense task behind the load balancer for 2 minutes | the console is down |
+
+All four notify SNS topic `claimsense-alarms` (output `AlarmTopicArn`), on alarm and on recovery. To get emails: `cdk deploy ClaimSenseApp -c image_tag=<sha> -c alarm_email=<address>`, then confirm the subscription email. Why these thresholds: DECISIONS.md 2026-12-23 "Alarm thresholds".
 
 ## Mock client systems (`mock_systems/`)
 | System | Port | Endpoints | Behaves like a source system |
@@ -161,14 +176,15 @@ All routes need `Authorization: Bearer <JWT>` (401; dev or Cognito, the same ver
 | `src/claimsense/guard.py` | G1–G7 output checks; any failure → `deterministic_fallback` ROUTE | code |
 | `src/claimsense/writer.py` | idempotent recommendation write (R1–R7) | code |
 | `src/claimsense/pipeline.py` | fixed orchestration + labelled response | code |
+| `src/claimsense/metrics.py` | one CloudWatch EMF line per assessment (latency, fallback, request id); off unless `CLAIMSENSE_METRICS=emf` | code |
 | `src/claimsense/api/` | FastAPI service (`server.py`) + adjuster console (`static/index.html`); decisions in `src/claimsense/decisions.py` | code |
 | `data/` | fixture CSVs, 64 authored document bodies (`author_documents.py`), 31-clause corpus | data |
 | `evals/run_eval.py` | golden-set runner + gate | |
-| `infra/` | AWS CDK (Python): `ClaimSenseApp` (Fargate, private ALB, CloudFront, DynamoDB audit) and `ClaimSenseAuth` Cognito stack, `pilot_users.json`, `set_passwords_fn.py` (sets passwords from Secrets Manager); tests in `infra/tests` | infra |
+| `infra/` | AWS CDK (Python): `ClaimSenseApp` (Fargate, private ALB, CloudFront, DynamoDB audit; `monitoring.py` dashboard + alarms), `ClaimSenseAuth` Cognito stack and `ClaimSenseCi` (ECR + GitHub OIDC role), `pilot_users.json`, `set_passwords_fn.py` (sets passwords from Secrets Manager); tests in `infra/tests` | infra |
 | `scripts/validate_fixtures.py` | checks every fixture row against the contracts; regenerates `M2-design/contracts/schemas/` | |
 
 ## What is a placeholder until M4
-The production UI, CloudWatch dashboard and alarms. Done in M4: CI pushing images to ECR behind the eval gate (stack `ClaimSenseCi`), the boundary as its own service (compose `boundary`), Cognito access-token verification in code (`CLAIMSENSE_AUTH=cognito`), the Cognito user pool as code (`infra/`, stack `ClaimSenseAuth`), the DynamoDB audit sink (`CLAIMSENSE_AUDIT_TABLE`), and the AWS deployment as code (stack `ClaimSenseApp`).
+The production UI. Done in M4: the CloudWatch dashboard and alarms (`infra/claimsense_infra/monitoring.py`), CI pushing images to ECR behind the eval gate (stack `ClaimSenseCi`), the boundary as its own service (compose `boundary`), Cognito access-token verification in code (`CLAIMSENSE_AUTH=cognito`), the Cognito user pool as code (`infra/`, stack `ClaimSenseAuth`), the DynamoDB audit sink (`CLAIMSENSE_AUDIT_TABLE`), and the AWS deployment as code (stack `ClaimSenseApp`).
 
 ## Note on mock-brain scores
 `mock_brain.py` is a rule stand-in so CI can run without a key. It was written with the golden set in view, so its 100% says the plumbing, guard and writer work, **not** that the product judges well. Decision accuracy is measured with `--brain openai`.

@@ -27,7 +27,7 @@ from pydantic import BaseModel, ConfigDict
 
 from . import PIPELINE_VERSION
 from . import guard as guard_mod
-from . import writer
+from . import metrics, writer
 from .access.boundary import DataAccessBoundary
 from .access.identity import Caller
 from .agents import Brain
@@ -237,6 +237,9 @@ async def assess(req: AssessRequest, caller: Caller, boundary: DataAccessBoundar
         write_error=write_error, brain=brain.name, agents_invoked=True, timings_ms=timings)
     log.info("assessed %s outcome=%s source=%s guard=%s ms=%s", req.claim_id, g.outcome, g.verdict_source,
              g.passed, timings["total"])
+    metrics.emit_assessment(request_id=caller.request_id, claim_id=req.claim_id, outcome=g.outcome,
+                            verdict_source=g.verdict_source, guard_passed=g.passed, brain=brain.name,
+                            latency_ms=timings["total"])
     return resp
 
 

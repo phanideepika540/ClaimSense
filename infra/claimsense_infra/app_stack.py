@@ -21,6 +21,8 @@ Other choices (pilot, lab account):
     labelled deterministic ROUTE before CloudFront gives up.
   - Audit table is RETAINed when the stack is destroyed (an audit trail outlives the app); point-in-time recovery
     on. The boundary may PutItem and Query only: no UpdateItem or DeleteItem for anyone in the app.
+  - Monitoring (monitoring.py): dashboard "ClaimSense" and four alarms (assessment p95, 5xx rate, guard fallback
+    rate, no healthy app) to SNS topic claimsense-alarms; -c alarm_email=... subscribes an address.
   - The mock client systems keep their recommendations/decisions in the task's local disk: lost on restart.
     Fine for the pilot (the real client systems replace them).
 """
@@ -43,6 +45,7 @@ from aws_cdk import aws_secretsmanager as secretsmanager
 from constructs import Construct
 
 from .auth_stack import AuthStack, console_client_options
+from .monitoring import Monitoring
 
 REPO = Path(__file__).resolve().parents[2]          # the ClaimSense folder: the Dockerfile's build context
 NAMESPACE = "claimsense.local"
@@ -158,7 +161,8 @@ class AppStack(Stack):
 
         def service(name: str, command: list[str], ports: list[int], security_group: ec2.SecurityGroup,
                     env: dict, cpu: int = 256, memory: int = 512, dns: str | None = None,
-                    secrets: dict | None = None) -> tuple[ecs.FargateService, ecs.FargateTaskDefinition]:
+                    secrets: dict | None = None) -> tuple[ecs.FargateService, ecs.FargateTaskDefinition, ecs.AwsLogDriver]:
+            log_driver = ecs.AwsLogDriver(stream_prefix=name, log_retention=logs.RetentionDays.TWO_WEEKS)
             task = ecs.FargateTaskDefinition(
                 self, f"{name}Task", cpu=cpu, memory_limit_mib=memory,
                 runtime_platform=ecs.RuntimePlatform(cpu_architecture=ecs.CpuArchitecture.X86_64,
@@ -166,7 +170,7 @@ class AppStack(Stack):
             task.add_container(
                 name, image=image, command=command, environment={**common_env, **env}, secrets=secrets,
                 port_mappings=[ecs.PortMapping(container_port=p) for p in ports],
-                logging=ecs.LogDrivers.aws_logs(stream_prefix=name, log_retention=logs.RetentionDays.TWO_WEEKS),
+                logging=log_driver,
                 health_check=ecs.HealthCheck(
                     command=["CMD", "python", "-c", "import urllib.request; "
                              f"urllib.request.urlopen('http://127.0.0.1:{ports[0]}/health')"],
@@ -180,12 +184,12 @@ class AppStack(Stack):
                 circuit_breaker=ecs.DeploymentCircuitBreaker(rollback=True),
                 min_healthy_percent=100,
             )
-            return svc, task
+            return svc, task, log_driver
 
-        clients_svc, _ = service(
+        clients_svc, _, _ = service(
             "client-systems", ["python", "-m", "mock_systems", "--host", "0.0.0.0"], [8101, 8102, 8103],
             clients_sg, {}, dns="client-systems")
-        boundary_svc, boundary_task = service(
+        boundary_svc, boundary_task, _ = service(
             "boundary", ["python", "-m", "claimsense.boundary_service", "--host", "0.0.0.0", "--port", "8200"],
             [8200], boundary_sg, dns="boundary", env={
                 "CLAIMSENSE_BACKEND": "http",
@@ -194,12 +198,13 @@ class AppStack(Stack):
                 "DOCUMENTS_API_URL": f"http://client-systems.{NAMESPACE}:8103",
                 "CLAIMSENSE_AUDIT_TABLE": audit.table_name,
             })
-        app_svc, _ = service(
+        app_svc, _, app_logs = service(
             "claimsense", ["python", "-m", "claimsense.api", "--host", "0.0.0.0", "--port", "8000"],
             [8000], app_sg, cpu=512, memory=1024, env={
                 "CLAIMSENSE_BOUNDARY_URL": f"http://boundary.{NAMESPACE}:8200",
                 "CLAIMSENSE_BRAIN": brain,
                 "MODEL_TIMEOUT_S": str(MODEL_TIMEOUT_S),
+                "CLAIMSENSE_METRICS": "emf",            # one EMF line per assessment -> CloudWatch (monitoring.py)
             },
             secrets={"OPENAI_API_KEY": ecs.Secret.from_secrets_manager(openai_key)})
         boundary_svc.node.add_dependency(clients_svc)
@@ -208,12 +213,16 @@ class AppStack(Stack):
         # Append-only audit: the boundary may add rows and read them back, nothing else.
         audit.grant(boundary_task.task_role, "dynamodb:PutItem", "dynamodb:Query")
 
-        listener.add_targets(
+        target_group = listener.add_targets(
             "Console", port=8000, protocol=elbv2.ApplicationProtocol.HTTP,
             targets=[app_svc.load_balancer_target(container_name="claimsense", container_port=8000)],
             health_check=elbv2.HealthCheck(path="/health", healthy_http_codes="200", interval=Duration.seconds(15)),
             deregistration_delay=Duration.seconds(10),
         )
+
+        Monitoring(self, "Monitoring", alb=alb, target_group=target_group,
+                   services={"claimsense": app_svc, "boundary": boundary_svc, "client-systems": clients_svc},
+                   app_log_group=app_logs.log_group, alarm_email=self.node.try_get_context("alarm_email"))
 
         CfnOutput(self, "ConsoleUrl", value=console_url)
         CfnOutput(self, "AuditTableName", value=audit.table_name)

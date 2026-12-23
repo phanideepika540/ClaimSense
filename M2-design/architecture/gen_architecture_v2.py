@@ -8,7 +8,7 @@ Where this comes from (traceability):
   - architecture-v2.md: the numbered arrows are its data flows 1-16; "Changes from v1" lists what moved and why.
   - infra/claimsense_infra/app_stack.py and auth_stack.py: every AWS box is a resource in those CDK stacks.
   - DECISIONS.md 2026-12-21 (one audit trail), 2026-12-22 (Cognito access tokens), 2026-12-23 (AWS pilot layout).
-  - Colours as in v1: blue = deterministic code, orange = model judgment. Dashed boxes = planned, not built yet.
+  - Colours as in v1: blue = deterministic code, orange = model judgment. Every box is built (M4).
 """
 from pathlib import Path
 from xml.sax.saxutils import escape
@@ -98,19 +98,19 @@ out.append(f'<line x1="{LX + 12}" y1="67" x2="{LX + 34}" y2="67" stroke="{C["bou
            f'stroke-dasharray="6 3"/>')
 text(LX + 42, 71, "Code / model boundary (crossed only by typed data)", 12)
 rect(LX + 12, 80, 22, 13, "#FFFFFF", C["sys_stroke"], rx=3, sw=1.6, dash="4 3")
-text(LX + 42, 91, "Dashed box: planned, not built yet", 12)
+text(LX + 42, 91, "Dashed outline: AWS account, VPC, subnets (all boxes built)", 12)
 
 # AWS account
 rect(262, 106, 1585, H - 122, "none", C["aws"], rx=10, dash="8 5", sw=1.6)
-text(278, 125, "AWS account, us-east-1 (participant-owned). CDK stacks: ClaimSenseAuth, ClaimSenseApp",
+text(278, 125, "AWS account, us-east-1 (participant-owned). CDK stacks: ClaimSenseAuth, ClaimSenseApp, ClaimSenseCi",
      12.5, "bold", "#B35C00")
 
 # ---------------------------------------------------------------- outside AWS
 box(24, 170, 220, 84, "Adjusters, Claims Mgr, SIU", ["browser: alice, bob, carol, ...", "+ claims_manager, siu"], "ext")
 box(24, 660, 220, 104, "OpenAI API (subprocessor)", ["called by the agents only", "HTTPS, outbound from the task", "no training on API data",
                                                        "SDK trace export disabled"], "ext")
-box(24, 1010, 220, 84, "AWS CloudShell (today)", ["cdk deploy --all", "builds the image, pushes it"], "ext")
-box(24, 1130, 220, 84, "GitHub Actions (CI)", ["tests + eval gate", "gate fails -> no image push"], "ext", planned=True)
+box(24, 1010, 220, 84, "AWS CloudShell (deploy)", ["cdk deploy ClaimSenseApp", "-c image_tag=<sha>: gated image"], "ext")
+box(24, 1130, 220, 84, "GitHub Actions (CI)", ["tests + eval gate, then push", "claimsense:<sha> (OIDC, main)"], "ext")
 
 # ---------------------------------------------------------------- AWS edge + identity (outside the VPC)
 box(290, 150, 190, 120, "Amazon CloudFront", ["https://<id>.cloudfront.net", "HTTPS only, nothing cached",
@@ -121,7 +121,7 @@ text(290, 486, "every service checks tokens with", 11, color=C["muted"], italic=
 text(290, 500, "the pool's public keys (JWKS)", 11, color=C["muted"], italic=True)
 box(290, 520, 190, 110, "Secrets Manager", ["OpenAI key -> claimsense", "pilot user passwords", "(a Lambda sets them",
                                              "in Cognito at deploy)"], "store")
-box(290, 1015, 190, 70, "Amazon ECR", ["one image, three services"], "sys")
+box(290, 1015, 190, 70, "Amazon ECR", ["repo claimsense: gated", "images, immutable tags"], "sys")
 
 # ---------------------------------------------------------------- VPC
 VX, VY, VW, VH = 508, 134, 1326, 856
@@ -212,9 +212,9 @@ for i, ln in enumerate(["fixtures + document bodies are in", "the image; writes 
 box(1300, 1010, 520, 96, "DynamoDB: audit table", ["partition request_id; sort <time>#<seq>#<id>; index by_claim",
                                                     "boundary may PutItem + Query only; a put never overwrites",
                                                     "point-in-time recovery; kept if the stack is destroyed"], "store")
-box(1300, 1122, 250, 84, "CloudWatch Logs", ["all three services", "kept 2 weeks"], "store")
-box(1570, 1122, 250, 84, "CloudWatch dashboard + alarms", ["p95, 5xx, guard fallbacks", "base for the M5 drift drill"],
-    "store", planned=True)
+box(1300, 1122, 250, 84, "CloudWatch Logs + metrics", ["all three services, 2 weeks", "+ 1 metric line per assessment"], "store")
+box(1570, 1122, 250, 84, "CloudWatch dashboard + alarms", ["p95 > 45 s, 5xx > 2%, fallbacks", "> 5%/h, app down -> SNS"],
+    "store")
 
 # ---------------------------------------------------------------- arrows
 arrow([(244, 212), (290, 212)], 1, (267, 212), both=True)
@@ -235,11 +235,11 @@ for i, ln in enumerate(["12: recommendation +", "decision writes, as", "the user
     text(BX + 6, 668 + i * 14, ln, 11.5, color=C["arrow"])
 arrow([(1500, BY + BH), (1500, 1010)], 13, (1500, 960), label="audit: every call,\ngranted or denied",
       lpos=(1510, 900))
-arrow([(1000, CY + CH), (1000, 1164), (1300, 1164)], 14, (1000, 1080), label="logs (all three services)",
+arrow([(1000, CY + CH), (1000, 1164), (1300, 1164)], 14, (1000, 1080), label="logs + metrics",
       lpos=(1010, 1152))
 arrow([(244, 1050), (290, 1050)], 15, (267, 1050))
 arrow([(480, 1050), (600, 1050), (600, VY + VH)], None, label="tasks pull the image", lpos=(488, 1074))
-arrow([(244, 1172), (385, 1172), (385, 1085)], 16, (300, 1172), dash="6 4")
+arrow([(244, 1172), (385, 1172), (385, 1085)], 16, (300, 1172))
 arrow([(480, 575), (CX, 575)], None, dash="4 3", sw=1.3, label="OpenAI key", lpos=(486, 567), size=11)
 
 for yb in (by1, by2):
