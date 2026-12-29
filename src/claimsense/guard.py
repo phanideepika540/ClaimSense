@@ -10,11 +10,12 @@ Checks (DECISIONS.md 2026-12-03, success-criteria.md guardrails):
   G5  precedence DENY > FLAG > ROUTE > APPROVE against code facts:
         not in term / not covered            -> must be DENY
         DENY without that deterministic basis -> rejected (pilot scope)
-        APPROVE with total loss, injury exposure, VIN mismatch, unreadable estimate, or a decisive
-        gap / hidden damage raised by the severity agent -> rejected
+        APPROVE with total loss, injury exposure, VIN mismatch, unreadable estimate, a decisive
+        evidence gap (code fact: dossier.decisive_gaps) or hidden damage raised by the severity agent -> rejected
   G6  FLAG needs >= 2 INDEPENDENT indicators, each resting on a citable document or a linked claim
       (RF ids resolve to their source; same source counts once; fraud_risk_score never counts), and
-      the draft must cite >= 2 of those evidence refs
+      the draft must cite >= 2 of those evidence refs. Indicators about injected/instruction-like text or
+      about a missing document never count (DECISIONS.md 2026-12-27 "Injected text is not fraud evidence").
   G7  shape: >= 1 citation, reasoning >= 20 chars
 Any failure -> outcome ROUTE, verdict_source = deterministic_fallback, with the reasons listed.
 
@@ -45,6 +46,16 @@ PRECEDENCE = {"DENY": 0, "FLAG": 1, "ROUTE": 2, "APPROVE": 3}   # lower wins; DE
 # Identifiers the model might mention (claims, documents, policies, clauses, red flags) and dollar amounts.
 ID_RX =re.compile(r"\b(CLM-\d{4}-\d{4}|DOC-\d{5}|POL-[A-Z]{3}-\d{5}|CLS-[A-Z]{2,4}-\d{3}|RF-[A-Z]+(?:-CLM-\d{4}-\d{4})?)\b")
 USD_RX = re.compile(r"\$\s?(\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{2})?")
+# Fraud indicators that are not fraud evidence (G6): ones about injected instructions (code already detects them in
+# dossier.suspicious_text and shows them to the adjuster; counting them would let an attacker change the outcome),
+# and ones about a document that is missing (an evidence gap, the severity agent's job). An indicator that cites a
+# code red flag (RF id) is kept: RF-NOPOLICE is a real pattern, not a gap.
+ABOUT_INJECTION = re.compile(r"(instruction|inject|system prompt|developer mode|auto-?approv|suspicious "
+                             r"(text|note|content|wording|language|request)|attempt(s|ing)? to (direct|manipulate))",
+                             re.I)
+ABOUT_MISSING_DOC = re.compile(r"(\bmissing\b|not on file|\babsent\b|not (present|available|included) in|"
+                               r"no (actual )?(police report|document|estimate|medical report)\b[^.]*"
+                               r"(on file|present|available|in the (file|dossier)))", re.I)
 
 
 @dataclass
@@ -104,13 +115,19 @@ def validate_indicators(fr: FraudFinding, d: Dossier) -> tuple[list[dict], list[
         if bad:
             problems.append(f"G6 fraud indicator cites unknown or non-citable refs {bad}")
             continue
+        cites_rf = any(r.startswith("RF-") for r in ind.evidence_refs)
+        if ABOUT_INJECTION.search(ind.description) or (not cites_rf and ABOUT_MISSING_DOC.search(ind.description)):
+            continue                                     # injected text / a missing document is not fraud evidence
         evidence = {e for e in (resolve_ref(r, d) for r in ind.evidence_refs) if e}
         if not evidence:
             continue                                     # e.g. rests only on fraud_risk_score or a claim field
         fresh = sorted(evidence - used)
         if not fresh:
-            continue                                     # rests on a fact already counted
-        used |= evidence
+            continue                                     # rests on sources already counted
+        # Consume only the source this indicator is counted on. A contradiction between two documents (a police
+        # record vs the claimant's FNOL) can then support a second, distinct contradiction counted on the other
+        # document, as the mock brain's CONTRADICTS_CLAIMANT rule does; each source still counts once.
+        used.add(fresh[0])
         chosen.append({"description": ind.description, "evidence": fresh[0], "refs": ind.evidence_refs})
     return chosen, problems
 
@@ -173,7 +190,7 @@ def check(d: Dossier, search: ClauseSearch, cov: CoverageFinding, fr: FraudFindi
             ("injury exposure", d.injury_exposure),
             ("VIN mismatch", not d.vin_matches_policy),
             ("repair estimate unreadable", "GAP-ESTIMATE-UNREADABLE" in gap_ids),
-            ("severity agent raised a decisive gap", bool(sev.decisive_evidence_gap)),
+            ("decisive evidence gap", bool(d.decisive_gaps)),
             ("severity agent raised hidden damage", sev.hidden_damage_concern)] if on]
         if floor:
             v.append("G5 APPROVE not allowed: " + ", ".join(floor))

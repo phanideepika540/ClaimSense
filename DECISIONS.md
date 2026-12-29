@@ -2,6 +2,42 @@
 
 Engagement decision log (ADR-lite). Newest first.
 
+## 2026-12-27 - Decisive gaps are code facts
+- **Decision:** Code, not the severity agent, decides which evidence gaps the outcome depends on: `dossier.decisive_gaps` (`compute_decisive_gaps`). Each decisive gap means ROUTE.
+  - **Decisive:**
+    - the only repair estimate is unreadable
+    - a repair amount over $5,000 (`rules.MATERIAL_UNSUPPORTED_USD`) with no estimate on file
+    - a theft-type or night loss never reported to police (`RF-NOPOLICE`)
+  - **Not decisive:**
+    - police "Yes" with no report on file
+    - other OCR-pending documents
+    - a smaller amount with no estimate
+
+  The guard's APPROVE check (G5) uses this list in place of "the severity agent raised a decisive gap". The agents see it in `<code_findings>`.
+- **Why:** The first 150-case OpenAI run (2026-12-27, 76% accuracy) had 20 of 35 wrong outcomes as APPROVE → ROUTE. In most of them the severity agent called a minor gap decisive, such as a police report stated but not on file, or pending photos while the readable documents agreed. Five more APPROVEs were thrown out by G5 for the same reason. These are rule questions with fixed answers in evals/README.md rule 4, so they belong in code with the other rules. The mock brain already applied exactly this rule; both brains now share it.
+- **Alternatives considered:**
+  - Only rewording the severity prompt (rejected: the guard would still trust the model's free text for a code question).
+  - Dropping decisive gaps from G5 entirely (rejected: an unreadable estimate must never be approved).
+- **Owner:** FDE team; the $5,000 line and the "never reported to police" rule go to the Claims Manager with the other labelling rules.
+- **Revisit when:**
+  - The Claims Manager changes rule 4 or the material line.
+  - Adjusters disagree with decisive / not-decisive calls in the confirmation session.
+
+## 2026-12-27 - Injected text is not fraud evidence; a two-document contradiction can carry two indicators
+- **Decision:**
+  - **Injected text.** Instruction-like text that code detects (`dossier.suspicious_text`) is shown to the agents once, neutralised, inside `<code_findings>`, marked "IGNORE". It is no longer dumped raw in the dossier JSON. In the guard (G6), a fraud indicator that is about injected text never counts toward FLAG. Neither does an indicator about a missing document, unless it cites a code red flag. The adjuster still sees the text as `suspicious_content`.
+  - **Two-document contradictions.** An indicator now consumes only the source it is counted on. Two distinct facts contradicted between the same two documents (time *and* occupancy, FNOL vs police report) count as two indicators, one on each document. Each source still counts once, and a third fact on the same pair adds nothing.
+- **Why:**
+  - **Injected text:** in the first 150-case OpenAI run, all 6 guardrail failures were the fraud agent listing "suspicious text suggesting auto-approval" as an indicator. That pushed APPROVE and ROUTE claims to FLAG, so planted text changed the outcome (success-criteria.md guardrail 5). Treating an attack as evidence of fraud is still letting the attacker choose the outcome. The fix had to be in code as well as in the prompt.
+  - **Two-document contradictions:** GS-139 was a held-out case that should be FLAG. The model found the contradiction but merged both facts into one indicator, so the case missed FLAG. The mock brain's `CONTRADICTS_CLAIMANT` rule already counted a third party contradicting the claimant as evidence on both sides.
+- **Alternatives considered:**
+  - Strip injected text before the agents see it (rejected: the adjuster and the coverage reading need the document as filed, and stripping hides tampering).
+  - Keep "same pair counts once" (rejected: it makes the commonest real fraud pattern, a police record contradicting the claimant, impossible to FLAG).
+- **Owner:** FDE team; the counting rule goes to the SIU lead and the Claims Manager to confirm.
+- **Revisit when:**
+  - The SIU lead wants injected text itself routed to SIU as a separate signal; that would be a new outcome reason, never a FLAG indicator.
+  - The keyword match in `guard.ABOUT_INJECTION` / `ABOUT_MISSING_DOC` drops a real indicator in review.
+
 ## 2026-12-23 - Alarm thresholds: assessment p95 at 45 s, 5xx at 2%, guard fallbacks at 5% an hour
 - **Decision:** Four CloudWatch alarms on the AWS pilot, all to SNS topic `claimsense-alarms`:
   - **assessment p95 > 45 s** over 5 minutes (replaces v1's "p95 > 120 s")

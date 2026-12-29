@@ -36,7 +36,6 @@ CUES = {
 }
 CONTRADICTS_CLAIMANT = {"parked and unoccupied", "no other car"}   # a third party contradicts the claimant
 HIDDEN_DAMAGE =("likely to be higher", "until teardown", "understates")  # estimate likely understated (2311)
-MATERIAL_UNSUPPORTED_USD = 5000          # an unsupported repair amount above this is a decisive gap
 PRIORITY = {"DENY": 0, "FLAG": 1, "ROUTE": 2, "APPROVE": 3}   # DECISIONS.md 2026-11-17 precedence
 
 
@@ -124,14 +123,7 @@ class MockBrain:
         Source: evals/README.md labelling rule 4 and the evidence_gap / ocr_status / injury families;
         data-findings.md F3, F6, F7."""
         det = d.deterministic
-        gap_ids = {g.id for g in d.evidence_gaps}
-        gap = None
-        if "GAP-ESTIMATE-UNREADABLE" in gap_ids:
-            gap = "The only repair estimate is unreadable (OCR pending)."
-        elif "GAP-ESTIMATE-MISSING" in gap_ids and d.claim.repair_estimate_usd > MATERIAL_UNSUPPORTED_USD:
-            gap = f"Material repair amount ${d.claim.repair_estimate_usd:,} with no repair estimate on file."
-        elif "RF-NOPOLICE" in d.red_flag_ids():
-            gap = "Loss was never reported to police, so it is unverified."
+        gap = d.decisive_gaps[0] if d.decisive_gaps else None     # code fact (dossier.compute_decisive_gaps)
         hidden = [t.document_id for t in d.document_texts if t.document_type == "REPAIR_ESTIMATE"
                   and any(h in t.text.lower() for h in HIDDEN_DAMAGE)]
         return SeverityFinding(total_loss_review=det.total_loss_threshold_met or bool(hidden),

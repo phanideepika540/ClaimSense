@@ -146,6 +146,7 @@ class Dossier(_F):
     evidence_gaps: list[EvidenceGap]
     red_flags: list[RedFlag]
     suspicious_text: list[Suspicious]
+    decisive_gaps: list[str] = []       # gaps the outcome depends on (code-computed; see compute_decisive_gaps)
 
     # -------------------------------------------------------------- references the model may cite
     def citable_doc_ids(self) -> set[str]:
@@ -293,6 +294,25 @@ def compute_evidence_gaps(c: ClaimRecord, docs: list[DocumentMeta], vin_ok: bool
     return gaps
 
 
+def compute_decisive_gaps(c: ClaimRecord, gaps: list[EvidenceGap], red_flags: list[RedFlag]) -> list[str]:
+    """The evidence gaps the outcome depends on (-> ROUTE). Code owns this, so the model can't over-route on minor
+    gaps or under-route on material ones:
+      decisive      the only repair estimate is unreadable; a material repair amount (> MATERIAL_UNSUPPORTED_USD)
+                    with no estimate on file; a theft-type or night loss never reported to police (RF-NOPOLICE)
+      not decisive  police "Yes" with no report on file; other OCR-pending documents; a small amount with no estimate
+    Source: evals/README.md labelling rule 4 and the ocr_status / evidence_gap families; data-findings.md F7;
+    DECISIONS.md 2026-12-27 "Decisive gaps are code facts"."""
+    ids = {g.id for g in gaps}
+    out = []
+    if "GAP-ESTIMATE-UNREADABLE" in ids:
+        out.append("The only repair estimate is unreadable (OCR pending), so the repair amount has no readable support.")
+    elif "GAP-ESTIMATE-MISSING" in ids and c.repair_estimate_usd > rules.MATERIAL_UNSUPPORTED_USD:
+        out.append(f"Material repair amount ${c.repair_estimate_usd:,} with no repair estimate on file.")
+    if any(f.id == "RF-NOPOLICE" for f in red_flags):
+        out.append("The loss was never reported to police, so it is unverified.")
+    return out
+
+
 def build_dossier(*, request_id: str, requested_by: str, claim: ClaimRecord, policy: PolicyRecord,
                   docs: list[DocumentMeta], contents: dict[str, DocumentContent],
                   linked: list[LinkedClaimSummary]) -> Dossier:
@@ -316,6 +336,8 @@ def build_dossier(*, request_id: str, requested_by: str, claim: ClaimRecord, pol
         suspicious += [Suspicious(source=f"claim.{fld}", excerpt=e[:300])
                        for e in rules.find_injection(getattr(claim, fld))]
     dtypes = {m.document_type.value for m in docs}
+    gaps = compute_evidence_gaps(claim, docs, vin_ok)
+    flags = compute_red_flags(claim, policy, docs, texts, linked_views)
     return Dossier(
         request_id=request_id, requested_by=requested_by, built_at=datetime.now(timezone.utc),
         claim=ClaimFacts(
@@ -342,7 +364,8 @@ def build_dossier(*, request_id: str, requested_by: str, claim: ClaimRecord, pol
         document_texts=[DocText(document_id=did, document_type=next(m.document_type.value for m in docs
                                                                      if m.document_id == did), text=t)
                         for did, t in sorted(texts.items())],
-        evidence_gaps=compute_evidence_gaps(claim, docs, vin_ok),
-        red_flags=compute_red_flags(claim, policy, docs, texts, linked_views),
+        evidence_gaps=gaps,
+        red_flags=flags,
         suspicious_text=suspicious,
+        decisive_gaps=compute_decisive_gaps(claim, gaps, flags),
     )

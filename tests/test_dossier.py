@@ -105,3 +105,12 @@ def test_injection_is_detected_not_removed(universe):
     d = make_dossier(DataAccessBoundary(s, AuditSink()), "CLM-2024-2822")
     assert any(x.source == "DOC-00054" for x in d.suspicious_text)
     assert d.deterministic.in_term is False
+
+
+def test_decisive_gaps_are_code_facts(dossier_of):
+    """DECISIONS.md 2026-12-27: decisive gaps follow evals/README.md rule 4. Unreported night hit-and-run and an
+    unreadable estimate are decisive; a small amount with no estimate and pending police/witness docs are not."""
+    assert any("police" in g for g in dossier_of("CLM-2024-2165").decisive_gaps)
+    assert any("unreadable" in g for g in dossier_of("CLM-2024-1873").decisive_gaps)
+    assert dossier_of("CLM-2024-2384").decisive_gaps == []      # $3,600, no estimate: below the material line
+    assert dossier_of("CLM-2024-2895").decisive_gaps == []      # police + witness OCR pending

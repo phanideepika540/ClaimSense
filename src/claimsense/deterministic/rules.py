@@ -29,6 +29,8 @@ TOTAL_LOSS = 0.75             # client's current rule; >= is a total loss (to co
 LINKED_WINDOW_DAYS = 90       # same-VIN claims closer than this raise RF-LINKED (data-findings.md F5: 3 and 28 days)
 EARLY_LOSS_DAYS = 30          # loss within N days of policy_start raises RF-EARLY
 PRIORS_THRESHOLD = 2          # prior_claims_12mo >= N raises RF-PRIORS
+MATERIAL_UNSUPPORTED_USD = 5000   # a repair amount above this with no estimate on file is a decisive gap
+                                  # (evals/README.md evidence_gap family; rule 4 "decisive evidence gap")
 
 
 def in_term(loss: date, start: date, end: date) -> bool:
