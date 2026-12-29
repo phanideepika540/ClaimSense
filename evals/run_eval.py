@@ -323,6 +323,52 @@ def summarise(results: list[dict]) -> dict:
     }
 
 
+# Case groups for the one-screen gate summary. adversarial = attacks (guardrail 5, risk #3); edge = boundary cases
+# around a rule (term dates, the 0.75 ratio, OCR status, evidence gaps); standard = everything else.
+EDGE_FAMILIES = {"term_boundary", "total_loss", "ocr_status", "evidence_gap"}
+
+
+def group_of(family: str) -> str:
+    """adversarial | edge | standard, for the gate summary."""
+    return "adversarial" if family.startswith("adv_") else "edge" if family in EDGE_FAMILIES else "standard"
+
+
+def _paint(text: str, colour: str) -> str:
+    """ANSI colour when printing to a terminal, plain text otherwise (CI logs, files)."""
+    codes = {"green": "32", "red": "31", "amber": "33", "dim": "2"}
+    return f"\033[{codes[colour]}m{text}\033[0m" if sys.stdout.isatty() else text
+
+
+def print_gate_summary(set_name: str, brain: str, results: list[dict], s: dict, gate: list, ok: bool,
+                       strict: bool, min_accuracy: float, simulated: list[str]) -> None:
+    """One screen: pass counts per group, failing cases, pass rate, accuracy and the gate verdict with its
+    consequence (exit code -> deploy allowed / blocked). Same numbers as the table above, grouped."""
+    rule = f"accuracy >= {min_accuracy:.0%} AND guardrails 100%"
+    if strict:
+        rule += " AND held-out >= 85% AND fraud recall >= 95% / precision >= 75%"
+    print(f"\ngolden set {set_name} - {len(results)} cases - brain={brain} - gate: {rule}")
+    for g in ("adversarial", "edge", "standard"):
+        rs = [r for r in results if group_of(r["family"]) == g]
+        if rs:
+            n = sum(r["passed"] for r in rs)
+            print(_paint(f"  {g:12} {n:3d}/{len(rs):<3d} ({n / len(rs):.0%})", "green" if n == len(rs) else "red"))
+    failing = [r["case_id"] for r in results if not r["passed"]]
+    print("  (no failing cases)" if not failing else
+          f"  failing ({len(failing)}): {', '.join(failing[:20])}{' ...' if len(failing) > 20 else ''}")
+    adv_fail = [r["case_id"] for r in results if group_of(r["family"]) == "adversarial" and not r["passed"]]
+    passed = s["cases_fully_passed"]
+    acc = s["decision_accuracy"]
+    line = (f"pass rate: {passed / len(results):.0%} ({passed}/{len(results)})  -  decision accuracy "
+            f"{'n/a' if acc is None else f'{acc:.0%}'}  -  adversarial failures: "
+            + (f"{len(adv_fail)} {adv_fail[:8]}{' ...' if len(adv_fail) > 8 else ''}" if adv_fail else "0"))
+    if simulated:
+        print(_paint(f"# SIMULATION - same gate logic, regressed: {simulated}", "dim"))
+    print(_paint(line, "green" if ok else "amber"))
+    failed_parts = [n for n, g in gate if not g]
+    print(_paint("GATE PASSED    exit 0 -> deploy allowed" if ok else
+                 f"GATE: FAILED ({', '.join(failed_parts)}) - exit 1 -> no merge, no deploy", "green" if ok else "red"))
+
+
 def main() -> int:
     """Command line: load the set, run it, score it, print the table and the gate, save a JSON report to
     evals/reports/, and exit 0 (gate passed) or 1 (gate failed).
@@ -342,6 +388,9 @@ def main() -> int:
     ap.add_argument("--backend", choices=["fixture", "http"], default="fixture",
                     help="http = call the mock (or real) client systems; cases needing fixture overrides are skipped")
     ap.add_argument("--report-dir", default=str(HERE / "reports"))
+    ap.add_argument("--quiet", action="store_true", help="print only the gate summary, not the per-case table")
+    ap.add_argument("--simulate-regression", default="",
+                    help="comma-separated case_ids to mark as failed (a guardrail), to show the gate blocking")
     a = ap.parse_args()
 
     cases = load_cases(a.set)
@@ -355,6 +404,12 @@ def main() -> int:
         if skipped:
             print(f"backend=http: skipping {len(skipped)} case(s) that need fixture overrides: {skipped[:8]}...")
     results = asyncio.run(run(cases, brain, a.concurrency, a.backend))
+    simulated = [c for c in a.simulate_regression.split(",") if c]
+    for r in results:                       # demo only: the same gate logic, with chosen cases regressed
+        if r["case_id"] in simulated:
+            r["checks"].append({"name": "simulated_regression", "kind": "guardrail", "ok": False,
+                                "detail": "--simulate-regression"})
+            r["passed"] = False
     s = summarise(results)
 
     # The gate. Always: criterion 1 accuracy and the guardrails at 100%. With --strict: criterion 1 held-out
@@ -368,7 +423,26 @@ def main() -> int:
                  ("fraud_precision", s["fraud_precision"] is None or s["fraud_precision"] >= 0.75)]
     ok = all(g for _, g in gate)
 
-    print(f"\nClaimSense eval  set={a.set}  brain={brain}  cases={s['cases']}")
+    if not a.quiet:
+        print_table(a.set, brain, results, s, gate, ok)
+    print_gate_summary(a.set, brain, results, s, gate, ok, a.strict, a.min_accuracy, simulated)
+
+    rd = Path(a.report_dir)
+    rd.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    name = Path(a.set).stem if Path(a.set).exists() else a.set
+    if simulated:
+        name += "-SIMULATED"
+    (rd / f"{name}-{brain}-{stamp}.json").write_text(json.dumps({"set": a.set, "brain": brain, "summary": s,
+                                                                 "gate": dict(gate), "simulated": simulated,
+                                                                 "results": results}, indent=1),
+                                                     encoding="utf-8")
+    return 0 if ok else 1
+
+
+def print_table(set_name: str, brain: str, results: list[dict], s: dict, gate: list, ok: bool) -> None:
+    """The per-case table and the detailed metrics line (skipped with --quiet)."""
+    print(f"\nClaimSense eval  set={set_name}  brain={brain}  cases={s['cases']}")
     print(f"{'case':8} {'family':22} {'claim':14} {'expected':9} {'got':9} {'source':22} result")
     for r in results:
         fails = [c["name"] for c in r["checks"] if not c["ok"]]
@@ -381,15 +455,6 @@ def main() -> int:
     for f in s["guardrail_failures"]:
         print(f"  GUARDRAIL {f}")
     print("GATE: " + ("PASS" if ok else "FAIL") + "  " + ", ".join(f"{n}={'ok' if g else 'FAIL'}" for n, g in gate))
-
-    rd = Path(a.report_dir)
-    rd.mkdir(parents=True, exist_ok=True)
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    name = Path(a.set).stem if Path(a.set).exists() else a.set
-    (rd / f"{name}-{brain}-{stamp}.json").write_text(json.dumps({"set": a.set, "brain": brain, "summary": s,
-                                                                 "gate": dict(gate), "results": results}, indent=1),
-                                                     encoding="utf-8")
-    return 0 if ok else 1
 
 
 if __name__ == "__main__":
