@@ -2,6 +2,44 @@
 
 Engagement decision log (ADR-lite). Newest first.
 
+## 2026-12-29 - OPEN: model provider for production - OpenAI API or Amazon Bedrock (where claim data goes during inference)
+- **Question for the CISO:** Claim records, documents, recommendations and the audit trail are already **stored** in AWS (the client systems, DynamoDB, S3). The open question is where claim data goes **while a model reads it**. On every assessment the four agents send the dossier to the model:
+  - the code facts
+  - the claim narrative
+  - the full text of every readable document: FNOL, police, medical, witness
+
+  Holder names are already excluded (architecture.md flow 6). In the pilot the data is synthetic; in production it would be real claimant and injury information.
+- **Option A - OpenAI API (today, DECISIONS.md 2026-12-03 "Stack"):**
+  - **Data path:** the dossier leaves the AWS account over the public internet to `api.openai.com` and is processed on OpenAI's infrastructure. OpenAI becomes a separate data processor, needing its own vendor review and data processing agreement.
+  - **Credentials:** an API key held in Secrets Manager.
+  - **Retention:** API data is not used for training by default, but may be retained for abuse monitoring (up to 30 days) unless zero data retention is agreed.
+  - **Found 2026-12-29:** the Agents SDK (0.26) calls the Responses API, which **stores each response by default** when `ModelSettings.store` is unset, and our brain doesn't set it. So OpenAI currently keeps our agents' outputs for later retrieval. **Fixed 2026-12-29:** every agent is built with `ModelSettings(store=False)` (`openai_brain._agent`, tested in `tests/test_openai_brain.py`).
+- **Option B - Amazon Bedrock (proposed `CLAIMSENSE_BRAIN=bedrock`, Claude models):**
+  - **Data path:** the model runs on AWS infrastructure. AWS copies the provider's model into a Bedrock deployment account that AWS owns and operates, one per provider per region. **Anthropic has no access to that account, to the prompts, to the completions or to Bedrock's logs**, so using an Anthropic model on Bedrock does not send data to Anthropic.
+  - **Retention:** Bedrock doesn't store prompts or completions and doesn't use them for training.
+  - **Network:** requests stay in the chosen region, and can reach Bedrock over a VPC endpoint (PrivateLink) with no internet path.
+  - **Access and audit:** the task role's IAM permissions, scoped to the model, and every call is logged in CloudTrail. There's no API key to rotate or leak.
+  - **Processor:** AWS remains the only data processor, the one the insurer has already approved.
+  - Source: AWS re:Post "Does Amazon Bedrock share input and output data with model providers"; Bedrock User Guide "Data protection".
+- **What it would take to make Option A acceptable instead:**
+  1. Zero data retention on the API project (an OpenAI approval for eligible customers), or at minimum `store=False` everywhere and abuse-monitoring retention agreed in writing.
+  2. A data processing agreement plus OpenAI's security attestations (e.g. SOC 2 Type 2) through the insurer's third-party risk review.
+  3. If required, a data residency region for the API project.
+  4. An egress allow-list (only `api.openai.com`) from a NAT or proxy, with the key rotated on a schedule.
+  5. Keep our own minimisation: no holder names, documents only if OCR is Completed, SDK trace export off (already in place).
+
+  A third route is **Azure OpenAI**: the same models, hosted in Microsoft's cloud with private endpoints. That adds a second cloud provider as processor.
+- **Caveats on Option B:**
+  - Cross-region inference profiles (`us.anthropic.*` IDs) may serve a request from another US region. The request stays inside AWS but not inside one region, so a single-region rule means pinning a single-region model ID.
+  - Model choice and quotas depend on the account's Bedrock model access.
+  - Accuracy must be re-measured: the 150-case gate decides, not the provider.
+  - The pilot has no VPC endpoint (the tasks run without NAT, in public subnets), so private routing is a production item.
+- **Proposed:** Build the Bedrock brain next to the OpenAI brain. Run the same v2 gate on both, and bring the CISO the accuracy and the data-path comparison together. `store=False` on the OpenAI brain is done regardless of the outcome.
+- **Owner:** CISO decides (hard blocker, stakeholders.md); FDE team supplies the comparison and eval results.
+- **Revisit when:**
+  - The CISO rules.
+  - The client mandates that model traffic stays inside its VPC (the 2026-12-03 "Stack" revisit trigger), which would settle this in favour of Bedrock.
+
 ## 2026-12-27 - Decisive gaps are code facts
 - **Decision:** Code, not the severity agent, decides which evidence gaps the outcome depends on: `dossier.decisive_gaps` (`compute_decisive_gaps`). Each decisive gap means ROUTE.
   - **Decisive:**

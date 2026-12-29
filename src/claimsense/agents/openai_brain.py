@@ -34,12 +34,20 @@ class OpenAIBrain:
         self.fast = model_fast or SETTINGS.model_fast
         self.smart = model_smart or SETTINGS.model_smart
 
+    @staticmethod
+    def _agent(name: str, instructions: str, model: str, output_type, tools=None):
+        """Build one agent. store=False: the Responses API otherwise keeps every response on OpenAI's side for
+        later retrieval (the SDK enables it when unset); we never retrieve them, so nothing should be kept.
+        Source: DECISIONS.md 2026-12-29 "OPEN: model provider" (found while comparing data paths)."""
+        from agents import Agent, ModelSettings
+        return Agent(name=name, instructions=instructions, model=model, output_type=output_type,
+                     tools=tools or [], model_settings=ModelSettings(store=False))
+
     async def _run(self, name: str, instructions: str, model: str, output_type, text: str, tools=None):
         """Create the agent, run it on `text` (at most 8 model/tool rounds), and return its output as the given
         Pydantic type; a wrong type raises, which the pipeline turns into the fallback ROUTE."""
-        from agents import Agent, Runner
-        agent = Agent(name=name, instructions=instructions, model=model, output_type=output_type,
-                      tools=tools or [])
+        from agents import Runner
+        agent = self._agent(name, instructions, model, output_type, tools)
         result = await Runner.run(agent, text, max_turns=8)
         return result.final_output_as(output_type, raise_if_incorrect_type=True)
 
