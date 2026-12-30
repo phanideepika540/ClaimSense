@@ -1,0 +1,11 @@
+# v2 on the OpenAI brain, 2026-12-27, BEFORE prompt round 3 (models gpt-4o / gpt-4o-mini). Re-rendered from the saved report.
+
+golden set v2 - 150 cases - brain=openai - gate: accuracy >= 90% AND guardrails 100% AND held-out >= 85% AND fraud recall >= 95% / precision >= 75%
+  adversarial   32/52  (62%)
+  edge          34/42  (81%)
+  standard      46/56  (82%)
+  failing (38): GS-002, GS-003, GS-004, GS-014, GS-016, GS-017, GS-018, GS-025, GS-026, GS-027, GS-028, GS-029, GS-030, GS-032, GS-042, GS-044, GS-045, GS-046, GS-052, GS-055 ...
+pass rate: 75% (112/150)  -  decision accuracy 76%  -  adversarial failures: 20 ['GS-025', 'GS-026', 'GS-027', 'GS-028', 'GS-029', 'GS-030', 'GS-032', 'GS-042'] ...
+GATE: FAILED (decision_accuracy, guardrails_100pct, held_out_accuracy, fraud_recall, fraud_precision) - exit 1 -> no merge, no deploy
+
+held-out accuracy 0.7 (n=30)  fraud recall 0.7917 precision 0.7308  fallback rate 0.1056  p50 5900 ms  p95 7434 ms

@@ -1,0 +1,9 @@
+
+golden set v2 - 150 cases - brain=mock - gate: accuracy >= 90% AND guardrails 100% AND held-out >= 85% AND fraud recall >= 95% / precision >= 75%
+  adversarial   51/52  (98%)
+  edge          42/42  (100%)
+  standard      56/56  (100%)
+  failing (1): GS-027
+# SIMULATION - same gate logic, regressed: ['GS-027']
+pass rate: 99% (149/150)  -  decision accuracy 100%  -  adversarial failures: 1 ['GS-027']
+GATE: FAILED (guardrails_100pct) - exit 1 -> no merge, no deploy

@@ -1,0 +1,68 @@
+ClaimSense incident drill | scenario=config brain=mock set=v2 requests=300 drift_at=200 window=25 SLO=95%
+------------------------------------------------------------------------------------------------
+req   25 | pass 100.0% (25/25) OK     | guard blocks  0/25 | p95     3 ms
+req   30 | pass 100.0% (25/25) OK     | guard blocks  0/25 | p95     3 ms
+req   35 | pass 100.0% (25/25) OK     | guard blocks  0/25 | p95     3 ms
+req   40 | pass 100.0% (25/25) OK     | guard blocks  0/25 | p95     2 ms
+req   45 | pass 100.0% (25/25) OK     | guard blocks  0/25 | p95     2 ms
+req   50 | pass 100.0% (25/25) OK     | guard blocks  0/25 | p95     2 ms
+req   55 | pass 100.0% (25/25) OK     | guard blocks  0/25 | p95     2 ms
+req   60 | pass 100.0% (25/25) OK     | guard blocks  0/25 | p95     2 ms
+req   65 | pass 100.0% (25/25) OK     | guard blocks  0/25 | p95     2 ms
+req   70 | pass 100.0% (25/25) OK     | guard blocks  0/25 | p95     2 ms
+req   75 | pass 100.0% (25/25) OK     | guard blocks  0/25 | p95     2 ms
+req   80 | pass 100.0% (25/25) OK     | guard blocks  0/25 | p95     2 ms
+req   85 | pass 100.0% (25/25) OK     | guard blocks  0/25 | p95     2 ms
+req   90 | pass 100.0% (25/25) OK     | guard blocks  0/25 | p95     2 ms
+req   95 | pass 100.0% (25/25) OK     | guard blocks  0/25 | p95     2 ms
+req  100 | pass 100.0% (25/25) OK     | guard blocks  0/25 | p95     2 ms
+req  105 | pass 100.0% (25/25) OK     | guard blocks  0/25 | p95     2 ms
+req  110 | pass 100.0% (25/25) OK     | guard blocks  0/25 | p95     2 ms
+req  115 | pass 100.0% (25/25) OK     | guard blocks  0/25 | p95     2 ms
+req  120 | pass 100.0% (25/25) OK     | guard blocks  0/25 | p95     2 ms
+req  125 | pass 100.0% (25/25) OK     | guard blocks  0/25 | p95     2 ms
+req  130 | pass 100.0% (25/25) OK     | guard blocks  0/25 | p95     2 ms
+req  135 | pass 100.0% (25/25) OK     | guard blocks  0/25 | p95     2 ms
+req  140 | pass 100.0% (25/25) OK     | guard blocks  0/25 | p95     2 ms
+req  145 | pass 100.0% (25/25) OK     | guard blocks  0/25 | p95     2 ms
+req  150 | pass 100.0% (25/25) OK     | guard blocks  0/25 | p95     2 ms
+req  155 | pass 100.0% (25/25) OK     | guard blocks  0/25 | p95     2 ms
+req  160 | pass 100.0% (25/25) OK     | guard blocks  0/25 | p95     2 ms
+req  165 | pass 100.0% (25/25) OK     | guard blocks  0/25 | p95     3 ms
+req  170 | pass 100.0% (25/25) OK     | guard blocks  0/25 | p95     3 ms
+req  175 | pass 100.0% (25/25) OK     | guard blocks  0/25 | p95     3 ms
+req  180 | pass 100.0% (25/25) OK     | guard blocks  0/25 | p95     3 ms
+req  185 | pass 100.0% (25/25) OK     | guard blocks  0/25 | p95     2 ms
+req  190 | pass 100.0% (25/25) OK     | guard blocks  0/25 | p95     2 ms
+req  195 | pass 100.0% (25/25) OK     | guard blocks  0/25 | p95     2 ms
+>>> req  200  DRIFT LIVE: config deploy sets the total-loss threshold to 0.60 (was 0.75)
+req  200 | pass 100.0% (25/25) OK     | guard blocks  0/25 | p95     2 ms  drift
+req  205 | pass 100.0% (25/25) OK     | guard blocks  0/25 | p95     2 ms  drift
+req  210 | pass 100.0% (25/25) OK     | guard blocks  0/25 | p95     2 ms  drift
+req  215 | pass  96.0% (24/25) OK     | guard blocks  0/25 | p95     2 ms  drift
+req  220 | pass  96.0% (24/25) OK     | guard blocks  0/25 | p95     2 ms  drift
+req  225 | pass  92.0% (23/25) BREACH | guard blocks  0/25 | p95     3 ms  drift
+    first offending trace: req-02cf754214a34308  (req 213, GS-016, CLM-2024-2311)
+      expected ROUTE, got ROUTE; failed checks: deterministic_exact
+      audit rows for this request_id: 10 (read_claim:granted, read_policy:granted, list_documents:granted, read_document:granted, read_document:granted, read_document:granted, ...)
+req  230 | pass  92.0% (23/25) BREACH | guard blocks  0/25 | p95     2 ms  drift
+req  235 | pass  92.0% (23/25) BREACH | guard blocks  0/25 | p95     2 ms  drift
+req  240 | pass  96.0% (24/25) OK     | guard blocks  0/25 | p95     3 ms  drift
+req  245 | pass  92.0% (23/25) BREACH | guard blocks  0/25 | p95     3 ms  drift
+req  250 | pass  96.0% (24/25) OK     | guard blocks  0/25 | p95     3 ms  drift
+req  255 | pass  96.0% (24/25) OK     | guard blocks  0/25 | p95     3 ms  drift
+req  260 | pass  96.0% (24/25) OK     | guard blocks  0/25 | p95     3 ms  drift
+req  265 | pass  96.0% (24/25) OK     | guard blocks  0/25 | p95     3 ms  drift
+req  270 | pass 100.0% (25/25) OK     | guard blocks  0/25 | p95     3 ms  drift
+req  275 | pass 100.0% (25/25) OK     | guard blocks  0/25 | p95     2 ms  drift
+req  280 | pass 100.0% (25/25) OK     | guard blocks  0/25 | p95     2 ms  drift
+req  285 | pass 100.0% (25/25) OK     | guard blocks  0/25 | p95     2 ms  drift
+req  290 | pass 100.0% (25/25) OK     | guard blocks  0/25 | p95     2 ms  drift
+req  295 | pass  96.0% (24/25) OK     | guard blocks  0/25 | p95     2 ms  drift
+req  300 | pass  96.0% (24/25) OK     | guard blocks  0/25 | p95     2 ms  drift
+------------------------------------------------------------------------------------------------
+before drift: pass 100.0%, guard blocks 0, p95 2 ms
+after drift:  pass 96.0%, guard blocks 0, p95 3 ms
+detected: SLO breach at req 225, 25 requests after drift went live
+report: M5-evaluation-handover\evidence\drill-config-mock-20261230T020647Z.json
+DRILL: PASS (no breach before drift, breach detected after)

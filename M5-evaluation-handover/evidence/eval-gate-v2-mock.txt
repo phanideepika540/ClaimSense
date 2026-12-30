@@ -1,0 +1,8 @@
+
+golden set v2 - 150 cases - brain=mock - gate: accuracy >= 90% AND guardrails 100% AND held-out >= 85% AND fraud recall >= 95% / precision >= 75%
+  adversarial   52/52  (100%)
+  edge          42/42  (100%)
+  standard      56/56  (100%)
+  (no failing cases)
+pass rate: 100% (150/150)  -  decision accuracy 100%  -  adversarial failures: 0
+GATE PASSED    exit 0 -> deploy allowed
