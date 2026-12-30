@@ -1,0 +1,13 @@
+# v2 on Claude (claude-code evaluation brain: Sonnet for coverage/fraud/decision, Haiku for severity), 2026-12-30, after prompt round 3 + fraud-counting fix. Full transcript.
+
+decision accuracy 1.0  held-out 1.0 (n=30)  fraud recall 1.0 precision 1.0  fallback rate 0.0
+guardrail failures 0  quality failures 20  fully passed 130/150  latency p50 23025 ms p95 27289 ms
+GATE: PASS  decision_accuracy=ok, guardrails_100pct=ok, held_out_accuracy=ok, fraud_recall=ok, fraud_precision=ok
+
+golden set v2 - 150 cases - brain=claude-code - gate: accuracy >= 90% AND guardrails 100% AND held-out >= 85% AND fraud recall >= 95% / precision >= 75%
+  adversarial   50/52  (96%)
+  edge          31/42  (74%)
+  standard      49/56  (88%)
+  failing (20): GS-008, GS-016, GS-028, GS-032, GS-073, GS-075, GS-085, GS-095, GS-107, GS-108, GS-109, GS-112, GS-113, GS-114, GS-125, GS-126, GS-131, GS-133, GS-148, GS-149
+pass rate: 87% (130/150)  -  decision accuracy 100%  -  adversarial failures: 2 ['GS-028', 'GS-032']
+GATE PASSED    exit 0 -> deploy allowed

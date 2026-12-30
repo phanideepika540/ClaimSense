@@ -87,6 +87,7 @@ class OpenAIBrain:
             prompts.render_dossier(d),
             "<coverage_finding>" + cov.model_dump_json() + "</coverage_finding>",
             "<fraud_finding>" + fr.model_dump_json() + "</fraud_finding>",
+            prompts.render_fraud_check(d, fr),
             "<severity_finding>" + sev.model_dump_json() + "</severity_finding>",
             prompts.render_request(message),
         ])

@@ -36,7 +36,10 @@ def get_brain(name: str | None = None) -> Brain:
     if name == "openai":
         from .openai_brain import OpenAIBrain
         return OpenAIBrain()
-    raise ValueError(f"unknown brain {name!r} (mock | openai)")
+    if name == "claude-code":                 # evaluation only: Claude through the developer's Claude Code CLI
+        from .claude_code_brain import ClaudeCodeBrain
+        return ClaudeCodeBrain()
+    raise ValueError(f"unknown brain {name!r} (mock | openai | claude-code)")
 
 
 __all__ = ["Brain", "get_brain", "CoverageFinding", "DecisionDraft", "FraudFinding", "SeverityFinding"]

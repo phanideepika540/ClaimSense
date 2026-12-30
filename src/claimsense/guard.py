@@ -108,7 +108,7 @@ def validate_indicators(fr: FraudFinding, d: Dossier) -> tuple[list[dict], list[
     Keeps only fraud indicators backed by a readable document or a linked claim, and counts two indicators resting
     on the same fact once (G6). Source: success-criteria.md criterion 4 ("independent"); prompts.py FRAUD
     ("Two indicators resting on the same fact count once"; "fraud_risk_score ... can never be an indicator")."""
-    problems, chosen, used = [], [], set()
+    problems, candidates = [], []
     known = d.citable_doc_ids() | d.linked_ids() | d.red_flag_ids()
     for ind in fr.indicators:
         bad = [r for r in ind.evidence_refs if r not in known]
@@ -118,17 +118,29 @@ def validate_indicators(fr: FraudFinding, d: Dossier) -> tuple[list[dict], list[
         cites_rf = any(r.startswith("RF-") for r in ind.evidence_refs)
         if ABOUT_INJECTION.search(ind.description) or (not cites_rf and ABOUT_MISSING_DOC.search(ind.description)):
             continue                                     # injected text / a missing document is not fraud evidence
-        evidence = {e for e in (resolve_ref(r, d) for r in ind.evidence_refs) if e}
-        if not evidence:
-            continue                                     # e.g. rests only on fraud_risk_score or a claim field
-        fresh = sorted(evidence - used)
-        if not fresh:
-            continue                                     # rests on sources already counted
-        # Consume only the source this indicator is counted on. A contradiction between two documents (a police
-        # record vs the claimant's FNOL) can then support a second, distinct contradiction counted on the other
-        # document, as the mock brain's CONTRADICTS_CLAIMANT rule does; each source still counts once.
-        used.add(fresh[0])
-        chosen.append({"description": ind.description, "evidence": fresh[0], "refs": ind.evidence_refs})
+        evidence = sorted({e for e in (resolve_ref(r, d) for r in ind.evidence_refs) if e})
+        if evidence:                                     # else e.g. rests only on fraud_risk_score or a claim field
+            candidates.append((ind, evidence))
+    # Count each indicator on a DIFFERENT source: a maximum one-to-one matching of indicators to sources (Kuhn's
+    # augmenting paths). Each source counts once; an indicator citing two documents (a police record vs the
+    # claimant's FNOL) can be counted on either, so a second distinct contradiction can use the other one, as the
+    # mock brain's CONTRADICTS_CLAIMANT rule does. Greedy choice undercounts (2026-12-30 readout, GS-143).
+    owner: dict[str, int] = {}
+
+    def assign(i: int, seen: set[str]) -> bool:
+        for src in candidates[i][1]:
+            if src not in seen:
+                seen.add(src)
+                if src not in owner or assign(owner[src], seen):
+                    owner[src] = i
+                    return True
+        return False
+
+    for i in range(len(candidates)):
+        assign(i, set())
+    by_ind = {i: src for src, i in owner.items()}
+    chosen = [{"description": ind.description, "evidence": by_ind[i], "refs": ind.evidence_refs}
+              for i, (ind, _) in enumerate(candidates) if i in by_ind]
     return chosen, problems
 
 

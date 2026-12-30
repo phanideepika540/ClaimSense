@@ -34,6 +34,7 @@ $env:PYTHONPATH="src"
 .\.venv\Scripts\python -m pytest                                                     # unit tests
 .\.venv\Scripts\python evals\run_eval.py --set v1                                    # CI gate (mock)
 .\.venv\Scripts\python evals\run_eval.py --set v2 --brain openai --strict            # live readout
+.\.venv\Scripts\python evals\run_eval.py --set v2 --brain claude-code --strict       # readout on Claude via the claude CLI (evaluation only; DECISIONS.md 2026-12-30)
 ```
 
 ### Through the three mock client systems (HTTP)

@@ -2,6 +2,36 @@
 
 Engagement decision log (ADR-lite). Newest first.
 
+## 2026-12-30 - Fraud indicators: code red flags always count; one-to-one counting; the drafter sees the code's count
+- **Decision:**
+  1. **Prompt:** every code red flag whose source is a citable document or linked claim is an indicator. This includes `RF-NOPOLICE` (a theft-type or night loss never reported) and `RF-LINKED-*`. A decisive evidence gap never cancels a red flag. `GAP-POLICE-DOC` (a report said to exist but not on file) stays a gap, not fraud.
+  2. **Guard G6:** independent indicators are counted with a maximum one-to-one matching of indicators to distinct sources, replacing round 3's greedy "consume one source" rule.
+  3. **Drafter input:** the drafter gets `<fraud_check>`, the guard's own count and the sources to cite. With `recommend_flag` and at least 2 counted indicators the outcome is FLAG, with any decisive gap, injury or total loss as a secondary ROUTE.
+- **Why:** The first Claude run after round 3 reached 92% accuracy but only 54% fraud recall: 11 FLAG cases became ROUTE.
+  - Round 3 had added "never reported to police" to the decisive gaps, and the model then stopped listing it as a fraud indicator.
+  - In GS-143 the greedy count took the shared FNOL first and counted 1 of 3 valid indicators.
+  - The drafter re-judged independence and routed.
+
+  After the change, the final run passed every gate criterion: 100% accuracy, held-out and fraud recall/precision, 0 guardrail failures, 0 fallbacks.
+- **Alternatives considered:** Have code add red flags as indicators automatically (rejected: FLAG must stay the fraud agent's judgment, which code only validates).
+- **Owner:** FDE team; the counting rule goes to the SIU lead with the 2026-12-27 entry.
+- **Revisit when:** Adjusters or SIU override FLAGs that rest mainly on `RF-NOPOLICE` plus one weak indicator.
+
+## 2026-12-30 - Claude (via the Claude Code CLI) as an evaluation brain for the week-5 readout
+- **Decision:** Add `CLAIMSENSE_BRAIN=claude-code` (`agents/claude_code_brain.py`). It runs the same four agents with the same prompts, strict schemas and guard on Claude, through `claude -p --json-schema`.
+  - Models: Sonnet for coverage, fraud and decision; Haiku for severity. This mirrors the OpenAI brain's smart / fast split.
+  - Every call has no tools, no settings, no MCP servers and no saved session, and runs from an empty folder.
+  - Coverage keeps its clause search in two steps: the model picks up to 4 queries, code runs them and records every retrieved id (the guard's G1 allow-list), then the model judges the wording.
+  - **Evaluation only:** it uses a developer's Claude Code sign-in, so it never runs in the deployed app.
+- **Why:** The live readout was blocked: the OpenAI project hit its enforced spend limit on 2026-12-27 and was still blocked on 2026-12-30. No AWS credentials were available in the dev environment for Bedrock. The 150-case gate measures the system (prompts, code facts, guard) on a capable model. It doubles as a first measurement of Claude, the model family a Bedrock deployment would use (2026-12-29 OPEN entry).
+- **Alternatives considered:**
+  - Wait for the OpenAI budget (rejected: it blocks the week-5 deliverable).
+  - Bedrock through the course AWS profile (deferred: it bills the course account and needs model-access checks; it's the production path, not the readout path).
+- **Owner:** FDE team
+- **Revisit when:**
+  - OpenAI access is restored: re-run v2 on `openai` for a like-for-like comparison.
+  - The Bedrock brain is built: it replaces this for any deployed use.
+
 ## 2026-12-29 - OPEN: model provider for production - OpenAI API or Amazon Bedrock (where claim data goes during inference)
 - **Question for the CISO:** Claim records, documents, recommendations and the audit trail are already **stored** in AWS (the client systems, DynamoDB, S3). The open question is where claim data goes **while a model reads it**. On every assessment the four agents send the dossier to the model:
   - the code facts

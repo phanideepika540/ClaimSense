@@ -247,3 +247,15 @@ def test_two_facts_of_one_contradiction_count_once_per_document(dossier_of):
         FraudIndicator(description="location differs between FNOL and witness", evidence_refs=["DOC-00001", "DOC-00002"])])
     chosen, problems = guard.validate_indicators(fr, d)
     assert not problems and sorted(i["evidence"] for i in chosen) == ["DOC-00001", "DOC-00002"]
+
+
+def test_indicator_matching_is_one_to_one_not_greedy(dossier_of):
+    """G6 (2026-12-30): three indicators where a greedy pick would count only one (the shared FNOL taken first).
+    A maximum matching counts two: the two-document indicator goes on the other document. Criterion 4."""
+    d = dossier_of("CLM-2024-1800")
+    fr = FraudFinding(recommend_flag=True, consistency_notes="", indicators=[
+        FraudIndicator(description="witness contradicts FNOL", evidence_refs=["DOC-00002", "DOC-00001"]),
+        FraudIndicator(description="time on FNOL inconsistent", evidence_refs=["DOC-00001"]),
+        FraudIndicator(description="another FNOL inconsistency", evidence_refs=["DOC-00001"])])
+    chosen, _ = guard.validate_indicators(fr, d)
+    assert sorted(i["evidence"] for i in chosen) == ["DOC-00001", "DOC-00002"]

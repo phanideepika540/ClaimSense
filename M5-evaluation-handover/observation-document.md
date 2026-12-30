@@ -1,6 +1,6 @@
 # ClaimSense: observation document
 
-> **Draft.** The facts come from the repo, the eval reports and DECISIONS.md. The *Learnings* are mine (the FDE's). Sections still marked _to add_ need my input.
+> The facts come from the repo, the eval reports and DECISIONS.md. The *Learnings* are mine (the FDE's). Learnings in sections 9, 10 and 12 were drafted with Claude from my notes; review before submitting.
 
 ## 1. The project in one paragraph
 ClaimSense is a claims co-pilot for auto-insurance adjusters, built over five weeks:
@@ -56,6 +56,11 @@ ClaimSense is a claims co-pilot for auto-insurance adjusters, built over five we
   - suspected fraud drafted as DENY
 
   Round 3 fixed all three.
+- **Final readout (2026-12-30, Claude: Sonnet and Haiku through the Claude Code CLI):**
+  - The OpenAI project was blocked by its spend limit, so the gate ran on Claude with the same prompts, schemas and guard.
+  - The first run reached 92% accuracy but only 54% fraud recall, because round 3 had made "never reported to police" read as a gap instead of a red flag.
+  - After one more fix, the **strict gate passed**: **100%** decision accuracy, held-out accuracy and fraud recall/precision, 0 guardrail failures, 0 fallbacks, p95 27 s.
+  - The 20 cases not "fully passed" fail only a non-gating clause-family quality check.
 - The gate prints one screen: pass counts per group, failing cases, pass rate, and `exit 0 -> deploy allowed` or `exit 1 -> no merge, no deploy`. A simulated regression shows it blocking.
 
 **Learnings:**
@@ -63,6 +68,8 @@ ClaimSense is a claims co-pilot for auto-insurance adjusters, built over five we
 - **20 cases can hide what 150 reveal.** The bigger set, with held-out cases the prompts were never tuned on, showed weaknesses the small set didn't.
 - **Every failure must be diagnosable.** Recording each agent's output per case made it possible to find causes, not just symptoms.
 - **Never edit the labels to pass:** change the generator and the rule, and confirm with the client.
+- **Fixing one failure can cause another.** Round 3's fix for over-routing made the model stop counting "no police report" as fraud. Only re-running all 150 cases showed it. The gate is what made the regression visible within minutes.
+- **The gate measures the system, not one vendor's model.** Because prompts, code facts and the guard are model-independent, switching from OpenAI to Claude for the readout took one small adapter, not a rewrite.
 
 ## 6. Observability and the incident drill
 **Observed:**
@@ -113,7 +120,7 @@ ClaimSense is a claims co-pilot for auto-insurance adjusters, built over five we
   - **asyncio** for running agents in parallel with timeouts
   - **FastAPI / uvicorn** for the API and services
   - **PyJWT** for token checks, **boto3** for DynamoDB
-  - **pytest** (620 tests)
+  - **pytest** (623 tests)
   - the eval runner, the drill and the CDK stacks, all in Python
 
 **Learnings:**
@@ -130,7 +137,10 @@ ClaimSense is a claims co-pilot for auto-insurance adjusters, built over five we
 - **Access:** entitlement is checked in code before any read, and every call is audited ("no audit, no data"). The two-user test passed 11/11, on AWS too.
 - **Model provider:** records were always stored in AWS, but each assessment sent the dossier to the OpenAI API. On Bedrock the model runs in AWS-owned accounts and the provider has no access. The Agents SDK stored responses by default; fixed with `store=False`. Recorded as an OPEN decision for the CISO (DECISIONS.md 2026-12-29).
 
-**Learnings:** _to add (suggestions: "the model behaved" isn't evidence, the outcome must not move either; read SDK defaults; ask every model provider where data goes during inference)_
+**Learnings:**
+- **"The model didn't obey the attack" is not enough.** The injection must not move the outcome in any way, and that has to be enforced in code, not trusted to the prompt.
+- **Storage and processing are different questions.** The data was "in AWS", yet every assessment sent it to an outside model provider. Ask every provider where data goes *during inference*, who can see it, and how long it's kept.
+- **Read the SDK defaults.** The SDK was quietly asking OpenAI to store every response. One flag (`store=False`) fixed it, but only because someone looked.
 
 ## 10. Platform reliability
 **Observed:**
@@ -139,14 +149,17 @@ ClaimSense is a claims co-pilot for auto-insurance adjusters, built over five we
 - **Releases:** only gated, immutable image tags are deployed.
 - **An outage we hit:** on 2026-12-27 the OpenAI project reached its spend limit. Every assessment fell back (100%, ~2 s each), which looked like a quality collapse until the violations read `G0 RateLimitError`. Runbook 4.1 now covers it.
 
-**Learnings:** _to add (suggestion: a budget limit is a production dependency; "fail safe to a human" is the reliability strategy for AI decisions)_
+**Learnings:**
+- **For AI decisions, the reliability strategy is "fail safe to a human".** A labelled ROUTE on every error means an outage lowers usefulness, not safety.
+- **A budget limit is a production dependency.** The spend-limit outage looked exactly like a model-quality collapse until the guard's violation reasons were read. Error reasons must be visible on the dashboard, not only in logs.
+- **Have a second route to a model.** The evaluation could continue only because the pipeline was model-independent and another model (Claude) was available. In production that means a fallback provider or Bedrock.
 
 ## 11. Handover
 **Delivered:**
-- the codebase at tag `v1.0-final` (_TBC_)
+- the codebase at tag `v1.0-final`
 - [BUILD.md](../BUILD.md)
 - [runbook.md](runbook.md)
-- [DECISIONS.md](../DECISIONS.md): 19 recorded decisions with revisit triggers
+- [DECISIONS.md](../DECISIONS.md): 21 recorded decisions with revisit triggers
 - the eval sets and gate, the incident drill, the AWS stacks as code
 - the [demo](demo-script.md)
 
@@ -158,4 +171,12 @@ ClaimSense is a claims co-pilot for auto-insurance adjusters, built over five we
 - the adjuster confirmation session (criterion 3)
 
 ## 12. If I did it again
-_to add: three things I'd do differently, three I'd keep_
+**Do differently:**
+1. **Run the full 150-case set on the live model from week 3,** not only the 20-case set. It revealed problems the small set hid.
+2. **Set a spend-limit alert and a second model provider before the readout week,** so a budget limit can't block the deliverable.
+3. **Confirm the open labelling rules with the Claims Manager earlier** ($5k material line, hit-and-run, loss on the expiry date), since each answer can flip labels.
+
+**Keep:**
+1. **The deterministic spine and the output guard:** code for facts, the model for judgment, code checking the model.
+2. **The eval gate in CI in front of the image registry,** so only measured builds can ship.
+3. **DECISIONS.md with revisit triggers,** which made every choice explainable at handover.

@@ -48,7 +48,7 @@ def test_prompts_name_every_id_kind_and_where_it_may_go():
     assert "never GAP ids" in FRAUD and "DIFFERENT citable DOC or" in FRAUD
     assert "Never put RF, GAP, claim.<field> or policy.<field> in a citation." in DECISION
     assert "ONLY basis for DENY" in DECISION
-    assert "TOTAL LOSS IS NOT A DENIAL" in DECISION and "If recommend_flag is false, never FLAG." in DECISION
+    assert "TOTAL LOSS IS NOT A DENIAL" in DECISION and "If recommend_flag is false or" in DECISION and "fewer than 2, never FLAG." in DECISION
     assert "CONTRADICTION between two sources" in FRAUD and "NOT indicators:" in FRAUD
 
 
