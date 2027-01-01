@@ -10,7 +10,7 @@
 | Runbook | **Done** | [runbook.md](runbook.md) |
 | Observation document | Complete; FDE to review the drafted learnings in §9, §10 and §12 | [observation-document.md](observation-document.md) |
 | Deployed frontend | **Live** on AWS (CloudFront, Cognito sign-in, mock brain) | [https://d16dfsfwi5y8zw.cloudfront.net](https://d16dfsfwi5y8zw.cloudfront.net) |
-| Demo recording | **Recorded** locally (32 min, all scenes in the demo script), but not uploaded: the file is 198 MB and the submission form accepts at most 10 MB. The walkthrough shows the same scenes as screenshots | [demo-script.md](demo-script.md) · [ClaimSense-Walkthrough.docx](ClaimSense-Walkthrough.docx) |
+| Demo recording | **Highlights video** in the repo. The full 32-minute recording of all the demo-script scenes was captured locally; at 198 MB it is over the submission form's 10 MB limit. The walkthrough shows the same scenes as screenshots | [ClaimSense-Highlights.mp4](ClaimSense-Highlights.mp4) · [demo-script.md](demo-script.md) · [ClaimSense-Walkthrough.docx](ClaimSense-Walkthrough.docx) |
 | Walkthrough | **Done**: the demo scenes as annotated screenshots (sample data, local run on Claude) | [ClaimSense-Walkthrough.docx](ClaimSense-Walkthrough.docx) |
 | Final codebase tag | Tagged | **`v1.0-submission`**: the submitted codebase (adds the demo reset controls, the OpenAI rerun evidence and this walkthrough). `v1.0-final` marks the earlier gate readout commit |
 
