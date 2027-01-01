@@ -5,12 +5,13 @@
 | Gate item | Status | Evidence |
 |---|---|---|
 | 150-case suite passes, mock brain (CI gate, rule reference) | **Passes**: 150/150, gate passed | [eval-gate-v2-mock.txt](evidence/eval-gate-v2-mock.txt); a simulated regression is blocked: [eval-gate-v2-mock-simulated-regression.txt](evidence/eval-gate-v2-mock-simulated-regression.txt) |
-| 150-case suite passes, live model (the acceptance readout) | **Passes, 2026-12-30, on Claude**: all 5 gate criteria met, 0 guardrail failures, 0 fallbacks. The OpenAI baseline (2026-12-27) failed; OpenAI after round 3 isn't measured (project spend limit) | [eval-gate-v2-claude-20261230.txt](evidence/eval-gate-v2-claude-20261230.txt), [full report](evidence/v2-claude-code-20261230T030610Z.json), [per-case table](evidence/eval-v2-claude-20261230-full-table.txt); baseline: [eval-gate-v2-openai-baseline-20261227.txt](evidence/eval-gate-v2-openai-baseline-20261227.txt) |
+| 150-case suite passes, live model (the acceptance readout) | **Passes, 2026-12-30, on Claude**: all 5 gate criteria met, 0 guardrail failures, 0 fallbacks. The OpenAI baseline (2026-12-27) failed; after round 3, gpt-4o got 27 of its 34 baseline failures right with 0 guardrail failures, and its full 150-case run isn't done (project spend limit) | [eval-gate-v2-claude-20261230.txt](evidence/eval-gate-v2-claude-20261230.txt), [full report](evidence/v2-claude-code-20261230T030610Z.json), [per-case table](evidence/eval-v2-claude-20261230-full-table.txt); baseline: [eval-gate-v2-openai-baseline-20261227.txt](evidence/eval-gate-v2-openai-baseline-20261227.txt) |
 | Incident drill | **Done** (mock brain): all 3 drift scenarios detected | [evidence/drill-*](evidence/), [../evals/incident_drill.py](../evals/incident_drill.py) |
 | Runbook | **Done** | [runbook.md](runbook.md) |
 | Observation document | Complete; FDE to review the drafted learnings in §9, §10 and §12 | [observation-document.md](observation-document.md) |
 | Demo recording | Script ready, local | [demo-script.md](demo-script.md) · recording link: _TBC_ |
-| Final codebase tag | Tagged | `v1.0-final` |
+| Walkthrough | **Done**: the demo scenes as annotated screenshots (sample data, local run on Claude) | [ClaimSense-Walkthrough.docx](ClaimSense-Walkthrough.docx) |
+| Final codebase tag | Tagged | **`v1.0-submission`**: the submitted codebase (adds the demo reset controls, the OpenAI rerun evidence and this walkthrough). `v1.0-final` marks the earlier gate readout commit |
 
 ## 150-case readout (live model)
 
