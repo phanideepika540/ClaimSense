@@ -251,6 +251,26 @@ class FixtureClientSystems:
                     f.write(json.dumps(row) + "\n")
             return ack
 
+    def reset(self, claim_id: str | None = None) -> dict:
+        """DEV ONLY (local demo / recording): erase the stored recommendations and decisions, for one claim or
+        for all, in memory and in the .runtime JSONL files. The real claims system has no such call; the API
+        exposes this only through /dev/reset on the in-process fixture backend. Returns what was removed."""
+        keep = (lambda r: r["claim_id"] != claim_id) if claim_id else (lambda r: False)
+        with self._lock:
+            before_r, before_d = len(self.rows), len(self.decisions)
+            self.rows[:] = [r for r in self.rows if keep(r)]
+            self.decisions[:] = [d for d in self.decisions if keep(d)]
+            kept_r = {r["idempotency_key"] for r in self.rows}
+            kept_d = {d["idempotency_key"] for d in self.decisions}
+            self._keys = {k: v for k, v in self._keys.items() if k in kept_r}
+            self._dkeys = {k: v for k, v in self._dkeys.items() if k in kept_d}
+            if self.persist_dir:
+                for name, rows in (("recommendations.jsonl", self.rows), ("decisions.jsonl", self.decisions)):
+                    p = self.persist_dir / name
+                    if p.exists():
+                        p.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+            return {"recommendations": before_r - len(self.rows), "decisions": before_d - len(self.decisions)}
+
     # ------------------------------------------------------------------ 2. policy admin
     def get_policy(self, policy_id: str) -> PolicyRecord:
         """The policy record, or 404."""

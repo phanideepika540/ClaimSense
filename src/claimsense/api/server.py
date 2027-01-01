@@ -22,6 +22,8 @@ Dev only (CLAIMSENSE_DEV_ENDPOINTS=true; M4 removes them, Cognito hosted login r
   POST /dev/token  {user}                 mint a dev token for that user
   GET  /dev/claims                        fixture claim list + assigned adjuster (to pick test cases)
   GET  /dev/audit?request_id=|claim_id=   audit rows for one request, or a claim's whole trail
+  POST /dev/reset?claim_id=               erase recommendations, decisions and audit rows (one claim or all);
+                                          in-process fixture backend + local JSONL audit only (demo re-recording)
 
 Source: architecture.md flows 2, 11, 12 and "Box by box" (ClaimSense API; Web UI = adjuster console); contracts.md
 "Caller identity" and R9-R12; success-criteria.md guardrails 1 and 3, criterion 3; CHARTER.md section 8, M4
@@ -39,6 +41,8 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from .. import PIPELINE_VERSION
+from ..access.audit import AuditSink
+from ..access.boundary import DataAccessBoundary
 from ..access.identity import DEV_DIRECTORY, Caller, caller_from_bearer, resolve_caller
 from ..access.remote_boundary import RemoteBoundary
 from ..access.tokens import ensure_configured
@@ -46,6 +50,7 @@ from ..app import build
 from ..config import SETTINGS
 from ..contracts import derive_status
 from ..decisions import decide
+from ..integrations import FixtureClientSystems
 from ..integrations.errors import BoundaryError, Unauthenticated
 from ..pipeline import AssessRequest, assess, load_dossier, new_request_id
 
@@ -248,6 +253,20 @@ def create_app(brain: str | None = None, dev_endpoints: bool | None = None, pers
             except BoundaryError as e:
                 raise HTTPException(502, f"audit trail unavailable: {e.message}") from None
             return [r.model_dump(mode="json") for r in rows]
+
+        b = core.boundary
+        if (isinstance(b, DataAccessBoundary) and isinstance(b.systems, FixtureClientSystems)
+                and isinstance(b.audit, AuditSink)):
+            @app.post("/dev/reset", tags=["dev"])
+            def dev_reset(claim_id: Optional[str] = None):
+                """Dev only, local demo: erase what ClaimSense did (recommendations, decisions and their audit
+                rows), for one claim or everything, so a scene can be recorded again. Registered only for the
+                in-process fixture backend with the local JSONL audit: never with the boundary service (compose),
+                DynamoDB (AWS) or the http backend, where the trail stays append-only."""
+                removed = b.systems.reset(claim_id)
+                removed["audit_rows"] = b.audit.dev_reset(claim_id)
+                log.warning("dev reset (%s): %s", claim_id or "all claims", removed)
+                return {"claim_id": claim_id, "removed": removed}
 
     _document_auth(app)
     return app

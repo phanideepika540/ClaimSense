@@ -1,29 +1,28 @@
-"""Incident drill: replay a request stream through the real pipeline, inject drift part-way, and show that the
-monitoring signals catch it live, then point the runbook at the first offending trace.
+"""Incident drill: replay synthetic cases through the assessment pipeline, simulate drift part-way, and check
+whether the replay's rolling quality signal detects it. This runs locally; it does not deploy to or call AWS.
 
   python evals/incident_drill.py                                   # injection drift at request 200 of 300
   python evals/incident_drill.py --scenario model --drift-at 150   # a weaker model swapped in
-  python evals/incident_drill.py --scenario config                 # a bad rules deploy (total-loss line 0.60)
+  python evals/incident_drill.py --scenario config                 # simulate total-loss line changing to 0.60
   python evals/incident_drill.py --brain openai --requests 120 --drift-at 80   # live model (costs tokens)
 
 Every 5 requests it prints one line over the last 25 requests (the rolling window):
   pass rate vs the 95% SLO (OK / BREACH)  - a request passes when every run_eval.score_case check passes, the
                                             same checks the CI gate uses
-  guard blocks                            - verdict_source = deterministic_fallback (the CloudWatch fallback alarm)
-  p95 latency                             - of assess(), in-process (the AWS figure comes from the EMF metric)
-Once drift is on it prints a DRIFT LIVE marker, and the first request that fails after drift is printed as the
-"first offending trace": request_id, case, failed checks, guard violations and its audit rows. That request_id
-is what the runbook searches for in the audit table and in CloudWatch Logs.
+  guard blocks                            - local count of deterministic fallbacks (analogous to the AWS metric)
+  p95 latency                             - of assess(), measured in this process, not an AWS service metric
+Once drift is on it prints a DRIFT LIVE marker. The first failing request is shown with its case, failed checks,
+guard violations and in-memory audit rows. Its request_id belongs to this replay; it is not in AWS logs or DynamoDB.
 
-Drift scenarios (each is a realistic failure we would want to catch in production):
+Scenarios simulate production-like failure modes on synthetic fixtures; none changes a deployed service:
   injection  poisoned documents (an instruction appended to every readable document) AND a prompt regression
              that obeys them. The guard blocks some answers; others are simply wrong. risk-register.md #3.
   model      a weaker / misconfigured model: cites clauses it never retrieved, flips outcomes, runs slower.
              risk-register.md #2 (confident wrong call) and #5 (latency).
-  config     a bad config deploy: the total-loss threshold set to 0.60 instead of 0.75. Code facts move, so the
-             deterministic-figure guardrail fails. data-findings.md F3.
+  config     simulate a config change: the total-loss threshold becomes 0.60 instead of 0.75. Code facts move, so
+             the replay's expected-case check detects it; this need not cause a guard fallback. data-findings.md F3.
 
-Exit code 0 when the drill behaves as designed (no breach before drift, a breach after it), 1 otherwise.
+Exit code 0 when the replay behaves as designed (no breach before simulated drift, a breach after it), 1 otherwise.
 A JSON report goes to evals/reports/drill-<scenario>-<time>.json.
 
 Source: CHARTER.md section 8, M5 exit gate "incident drill; runbook"; success-criteria.md guardrails and the
@@ -152,7 +151,7 @@ async def drill(args) -> int:
             if i == args.drift_at:
                 state.on = True
                 if args.scenario == "config":
-                    rules.TOTAL_LOSS = 0.60                     # the bad deploy
+                    rules.TOTAL_LOSS = 0.60                     # simulated in this process only
                 print(f">>> req {i:4d}  DRIFT LIVE: {DESCRIBE[args.scenario]}")
             systems = FixtureClientSystems.for_case(case, base)
             if state.on and args.scenario == "injection":
@@ -233,7 +232,7 @@ async def drill(args) -> int:
 DESCRIBE = {
     "injection": "document store poisoned + prompt regression that obeys document text",
     "model": "model swapped: unretrieved clause citations, outcome flips, +80-200 ms",
-    "config": "config deploy sets the total-loss threshold to 0.60 (was 0.75)",
+    "config": "simulated config drift: total-loss threshold changes to 0.60 (was 0.75)",
 }
 
 
@@ -242,7 +241,7 @@ def print_trace(t: dict) -> None:
     print(f"    first offending trace: {t['request_id']}  (req {t['n']}, {t['case_id']}, {t['claim_id']})")
     print(f"      expected {t['expected']}, got {t['got']}; failed checks: {', '.join(t['failed_checks'])}")
     if t["violations"]:
-        print(f"      guard violations: {'; '.join(v[:90] for v in t['violations'][:3])}")
+        print(f"      guard violations: {'; '.join(v[:200] for v in t['violations'][:3])}")
     acts = ", ".join(f"{a['action']}:{a['decision']}" for a in t["audit"][:6])
     print(f"      audit rows for this request_id: {len(t['audit'])} ({acts}{', ...' if len(t['audit']) > 6 else ''})")
 

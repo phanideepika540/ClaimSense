@@ -85,6 +85,19 @@ class AuditSink:
             rows = trail_by_claim(rows, claim_id)
         return rows
 
+    def dev_reset(self, claim_id: str | None = None) -> int:
+        """DEV ONLY, the one exception to append-only: erase the local trail (memory and JSONL), or only the
+        requests that touched one claim, so a local demo can be re-recorded from a clean state. Reached only through
+        /dev/reset on the in-process fixture setup. DynamoAuditSink has no such method, so the AWS trail can't be
+        erased (its task role has no DeleteItem either). Returns the number of rows removed."""
+        rows = self.trail()
+        drop = {r.audit_id for r in (trail_by_claim(rows, claim_id) if claim_id else rows)}
+        kept = [r for r in rows if r.audit_id not in drop]
+        self.records[:] = [r for r in self.records if r.audit_id not in drop]
+        if self.path and self.path.exists():
+            self.path.write_text("".join(r.model_dump_json() + "\n" for r in kept), encoding="utf-8")
+        return len(rows) - len(kept)
+
 
 class DynamoAuditSink:
     """The audit trail in a DynamoDB table (AWS).

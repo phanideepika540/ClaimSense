@@ -14,7 +14,7 @@ ClaimSense only ever **drafts** a recommendation; an adjuster confirms every out
 | `claimsense-5xx-rate` | CloudWatch alarm | 5xx > 2% of requests in 2 of 3 five-minute periods (from 20 requests) | High: users see errors |
 | `claimsense-no-healthy-app` | CloudWatch alarm | no healthy claimsense task behind the ALB for 2 min | **Critical**: the console is down |
 | Eval gate | CI (`eval-gate.yml`), or `run_eval.py --set v2 --brain <brain> --strict --quiet` | accuracy < 90%, any guardrail failure, held-out < 85%, fraud recall < 95% / precision < 75% | Blocks merge and deploy |
-| Labelled replay | `evals/incident_drill.py` against the current build | rolling pass rate < 95% | The only signal for drift that produces no fallbacks (see 4.3) |
+| Labelled replay | Local synthetic replay with `evals/incident_drill.py` | rolling pass rate < 95% | Can detect simulated drift that produces no fallbacks; does not test AWS alarms (see 4.3) |
 
 Dashboard: CloudWatch → Dashboards → `ClaimSense` (stack output `DashboardUrl`). It holds the alarm states, the latency and fallback graphs, and **"Recent assessments"**, a list ordered with fallbacks and the slowest runs first. Each row carries its `request_id`.
 
@@ -73,10 +73,11 @@ The guard is overruling the model. Every affected claim was routed to a human wi
 - If the cause is reads or writes, check the boundary and client-system logs and their ECS CPU and memory widgets.
 
 ### 4.3 Wrong answers with no fallbacks (silent drift)
-- **The drill's key finding:** a bad rules or config deploy (the `config` scenario, total-loss line 0.75 → 0.60) produced **0 guard fallbacks**. Not one production alarm fired.
-- Only the labelled replay caught it, 25 requests after the change. The pass rate fell to 92% on the deterministic-figure guardrail.
+- **The drill's key finding:** its local `config` scenario changes the total-loss threshold in-process from 0.75 to 0.60. It produces **0 simulated guard fallbacks**, while the labelled replay catches incorrect deterministic figures. The drill does not deploy a bad config or test AWS production alarms.
+- A production fallback alarm cannot detect a regression that produces no fallbacks. The replay's pass-rate check is a separate signal.
 - **Prevention:** every change goes through the CI eval gate before an image can be pushed to ECR, and only gated image tags are deployed.
-- **Detection after deploy:** run `incident_drill.py` (or `run_eval.py --set v2 --strict`) against the deployed build after each release, and weekly.
+- **Validation:** run the labelled replay against the candidate code and use the eval gate before deployment. The current drill is local and synthetic; it does not exercise the deployed AWS service. To validate AWS telemetry, use an isolated staging deployment and send authorized synthetic assessments through that service.
+- **After deployment:** monitor actual CloudWatch metrics and logs. If a production incident is suspected, investigate using the real AWS `request_id` and its DynamoDB audit rows (sections 1–2).
 - **Response:** roll back (section 5). Then diff `src/claimsense/deterministic/rules.py` and the dossier code against the last tag.
 - Adjuster overrides are the business-side signal: a rising override rate on one outcome type is drift. They're recorded with reasons through R9–R12.
 
@@ -124,9 +125,9 @@ Local equivalent: `git checkout <tag>` then `docker compose up --build -d`.
 
 ## 7. Drill: how to practise this runbook
 ```powershell
-.\.venv\Scripts\python evals\incident_drill.py --scenario injection   # or model | config; --brain openai for live
+.\.venv\Scripts\python evals\incident_drill.py --scenario injection   # or model | config; --brain openai uses API calls
 ```
-Each scenario prints a rolling pass rate against the 95% SLO, guard blocks, p95, a `DRIFT LIVE` marker and the first offending trace. Recorded runs are in [evidence/](evidence/). Use that first trace to walk sections 2–5.
+This is a local synthetic replay, not an AWS deployment or production-traffic test. Each scenario prints a rolling pass rate against the 95% target, simulated guard fallbacks, local p95, a `DRIFT LIVE` marker and the first offending trace with in-memory audit rows. That request ID is local; it will not be in CloudWatch or the AWS audit table. Recorded runs are in [evidence/](evidence/). Use the trace to practise the investigation steps, and use real AWS request IDs for production incidents.
 
 ## Contacts and ownership
 | Area | Owner |

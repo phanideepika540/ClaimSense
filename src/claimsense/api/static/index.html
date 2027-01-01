@@ -63,6 +63,7 @@
   <label for="user" id="userLabel">Signed in as (dev user)</label>
   <select id="user"></select>
   <span id="who"></span>
+  <button class="warnb" id="resetAll" hidden title="Dev only: erase every recommendation, decision and audit row">Reset all</button>
   <span class="env" id="env">connecting…</span>
 </header>
 <main>
@@ -202,7 +203,7 @@ function renderDetail() {
   const tabs = [["rec", "Recommendation"], ["assess", "Assess"], ["history", `History (${d.recommendations.length})`],
                 ["docs", `Documents (${d.documents.length})`], ["audit", "Audit"]];
   $("#detail").innerHTML = `<div class="card"><h2>${esc(c.claim_id)} · ${esc(c.vehicle_year)} ${esc(c.vehicle_make)} ${esc(c.vehicle_model)}
-      <span class="right">${status(d.recommendation_status)}</span></h2>
+      <span class="right">${status(d.recommendation_status)}${CAN_RESET ? ` <button class="warnb" id="resetClaim" title="Dev only: erase this claim's recommendations, decisions and audit rows">Reset claim</button>` : ""}</span></h2>
     <div class="facts">
       <div><b>Incident</b>${esc(c.incident_date)} · ${esc(c.incident_type)}</div>
       <div><b>Repair estimate / ACV</b>${usd(c.repair_estimate_usd)} / ${usd(c.vehicle_acv_usd)} (${Math.round(100 * c.repair_estimate_usd / c.vehicle_acv_usd)}%)</div>
@@ -218,6 +219,7 @@ function renderDetail() {
     <div class="narr"><b>Damage</b><div>${esc(c.damage_description)}</div></div></div>
     <div class="tabs">${tabs.map(([k, t]) => `<button data-t="${k}" class="${S.tab === k ? "on" : ""}">${esc(t)}</button>`).join("")}</div>
     <div id="tab"></div>`;
+  if ($("#resetClaim")) $("#resetClaim").onclick = () => resetDemo(c.claim_id);
   document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => { S.tab = b.dataset.t; renderDetail(); });
   ({ rec: tabRecommendation, assess: tabAssess, history: tabHistory, docs: tabDocs, audit: tabAudit })[S.tab]();
 }
@@ -391,6 +393,20 @@ function deniedCard({ status: st, body: b }) {
 }
 const renderRaw = b => `<div class="card"><details><summary>Raw JSON</summary><pre>${esc(JSON.stringify(b, null, 2))}</pre></details></div>`;
 
+// ------------------------------------------------------------------ dev reset (local demo re-recording only)
+// POST /dev/reset exists only on the in-process fixture backend with the local JSONL audit (never compose or AWS).
+let CAN_RESET = false;
+async function resetDemo(claimId) {
+  const what = claimId ? `claim ${claimId}` : "ALL claims";
+  if (!confirm(`Dev reset: erase ClaimSense's recommendations, decisions and audit rows for ${what}?`)) return;
+  const r = await api("/dev/reset" + (claimId ? `?claim_id=${encodeURIComponent(claimId)}` : ""), { method: "POST" });
+  if (r.status !== 200) { alert("reset failed: HTTP " + r.status); return; }
+  S.last = null;
+  await loadWorklist();
+  if (S.claim) await openClaim(S.claim); else $("#detail").innerHTML = `<div class="card empty">Pick a claim from your worklist.</div>`;
+}
+$("#resetAll").onclick = () => resetDemo(null);
+
 // ------------------------------------------------------------------ start
 async function switchUser() {
   const opt = $("#user").selectedOptions[0];
@@ -418,6 +434,9 @@ async function init() {
   $("#env").textContent = `brain=${h.body.brain} · backend=${h.body.backend} · v${h.body.pipeline_version}`;
   AUTH = (await api("/auth/config")).body;
   if (AUTH.mode === "cognito") return initCognito();
+  const spec = await api("/openapi.json");
+  CAN_RESET = !!(spec.body.paths && spec.body.paths["/dev/reset"]);
+  $("#resetAll").hidden = !CAN_RESET;
   const users = (await api("/dev/users")).body;
   $("#user").innerHTML = users.map(u => `<option value="${esc(u.user)}" data-roles="${esc(u.roles.join(","))}">${esc(u.user)} (${esc(u.roles.join(", "))})</option>`).join("");
   $("#user").value = "carol";
